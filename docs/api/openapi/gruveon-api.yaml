@@ -1,0 +1,320 @@
+openapi: 3.0.3
+info:
+  title: Gruveon Platform API
+  description: |
+    # Gruveon API
+
+    Complete API for the Gruveon knowledge management and AI workflow platform.
+
+    ## Overview
+
+    Gruveon provides APIs for:
+    - **Knowledge Management** - Articles, search, Go Links
+    - **Vector Operations (Orbit)** - Semantic search, indexing, federated search
+    - **Enterprise Graph** - People, teams, relationships
+    - **Personalization** - Activity tracking, search boosts
+    - **Analytics** - Cost tracking, usage trends
+    - **Workflows** - AI automation pipelines
+
+    ## Authentication
+
+    All API requests (except public Go Link redirects) require Bearer token authentication:
+
+    ```
+    Authorization: Bearer <your-token>
+    ```
+
+    ## Base URLs
+
+    | Service | URL |
+    |---------|-----|
+    | Main API | `http://localhost:4001/v1` |
+    | AI Service (Orbit) | `http://localhost:4000/api` |
+
+    ## Rate Limits
+
+    | Tier | Requests/min | Tokens/day |
+    |------|--------------|------------|
+    | Free | 60 | 100,000 |
+    | Pro | 300 | 1,000,000 |
+    | Enterprise | 1000 | Unlimited |
+
+    ## Errors
+
+    All errors return a consistent format:
+
+    ```json
+    {
+      "error": {
+        "code": "ERROR_CODE",
+        "message": "Human readable message",
+        "details": {}
+      }
+    }
+    ```
+
+    ## API Specifications
+
+    This is an index of all Gruveon API specifications. Each API has its own detailed OpenAPI spec:
+
+    - [Go Links API](./go-links.yaml) - Short URL management
+    - [Enterprise Graph API](./enterprise-graph.yaml) - People, documents, relationships
+    - [Personalization API](./personalization.yaml) - Activity tracking, boosts
+    - [Analytics & Costs API](./analytics-costs.yaml) - Usage and cost tracking
+    - [Orbit Vector API](./orbit.yaml) - Vector operations, search
+    - [Workflows API](./workflows.yaml) - Automation pipelines
+
+  version: 1.0.0
+  contact:
+    name: Gruveon Support
+    email: support@gruveon.io
+    url: https://gruveon.io/support
+  license:
+    name: Proprietary
+    url: https://gruveon.io/license
+
+externalDocs:
+  description: Full API Documentation
+  url: https://docs.gruveon.io/api
+
+servers:
+  - url: http://localhost:4001
+    description: Local development (Main API)
+  - url: http://localhost:4000/api
+    description: Local development (AI Service)
+  - url: https://api.gruveon.io
+    description: Production
+
+tags:
+  - name: Authentication
+    description: Authentication and authorization
+  - name: Go Links
+    description: Short URL management
+  - name: Knowledge
+    description: Knowledge base articles
+  - name: Enterprise Graph
+    description: People, teams, and relationships
+  - name: Personalization
+    description: User activity and search personalization
+  - name: Analytics
+    description: Usage analytics and cost tracking
+  - name: Orbit
+    description: Vector operations and semantic search
+  - name: Workflows
+    description: Automation workflows
+  - name: Health
+    description: Service health checks
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  version:
+                    type: string
+                    example: 1.0.0
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /v1/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+              required:
+                - email
+                - password
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Invalid credentials
+
+  /v1/auth/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get current user
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+
+  /go/{slug}:
+    get:
+      tags:
+        - Go Links
+      summary: Redirect via go link
+      description: Public endpoint - redirects to target URL
+      operationId: redirectGoLink
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect
+          headers:
+            Location:
+              schema:
+                type: string
+        '404':
+          description: Not found
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /v1/auth/login
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          type: string
+          enum: [user, admin, superadmin]
+        orgId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: INVALID_REQUEST
+            message:
+              type: string
+              example: Missing required field
+            details:
+              type: object
+              additionalProperties: true
+
+    PaginatedResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {}
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    RateLimited:
+      description: Rate limit exceeded
+      headers:
+        X-RateLimit-Limit:
+          schema:
+            type: integer
+        X-RateLimit-Remaining:
+          schema:
+            type: integer
+        X-RateLimit-Reset:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+security:
+  - bearerAuth: []

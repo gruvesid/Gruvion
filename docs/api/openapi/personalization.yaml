@@ -1,0 +1,350 @@
+openapi: 3.0.3
+info:
+  title: Gruveon Personalization API
+  description: User activity tracking and search result personalization
+  version: 1.0.0
+  contact:
+    name: Gruveon Support
+    email: support@gruveon.io
+
+servers:
+  - url: http://localhost:4001
+    description: Local development
+  - url: https://api.gruveon.io
+    description: Production
+
+tags:
+  - name: Activity
+    description: User activity tracking
+  - name: Signals
+    description: Personalization signals and boosts
+  - name: Click Tracking
+    description: Search result click tracking
+
+paths:
+  /v1/analytics/activity:
+    post:
+      tags:
+        - Activity
+      summary: Record activity
+      description: Track user activity for personalization
+      operationId: recordActivity
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordActivityRequest'
+      responses:
+        '201':
+          description: Activity recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Activity recorded
+                  activityId:
+                    type: string
+                    format: uuid
+
+  /v1/analytics/click:
+    post:
+      tags:
+        - Click Tracking
+      summary: Record click signal
+      description: Track search result clicks for relevance learning
+      operationId: recordClickSignal
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordClickRequest'
+      responses:
+        '201':
+          description: Click signal recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Click signal recorded
+
+  /v1/analytics/personalization:
+    get:
+      tags:
+        - Signals
+      summary: Get personalization signals
+      description: Retrieve user's current personalization signals and boosts
+      operationId: getPersonalizationSignals
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          schema:
+            type: string
+          description: Optional query for contextual boosts
+      responses:
+        '200':
+          description: Personalization signals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalizationSignalsResponse'
+
+    delete:
+      tags:
+        - Signals
+      summary: Clear personalization data
+      description: Clear all personalization signals for the user
+      operationId: clearPersonalizationData
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Data cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Personalization data cleared
+                  deleted:
+                    type: object
+                    properties:
+                      activities:
+                        type: integer
+                      clickSignals:
+                        type: integer
+                      sourcePreferences:
+                        type: integer
+
+  /v1/analytics/personalize-results:
+    post:
+      tags:
+        - Signals
+      summary: Apply personalization to search results
+      description: Apply personalization boosts to search results and re-sort
+      operationId: personalizeResults
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalizeResultsRequest'
+      responses:
+        '200':
+          description: Personalized results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalizeResultsResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ActivityType:
+      type: string
+      enum:
+        - view
+        - search
+        - click
+        - share
+        - bookmark
+
+    ResourceType:
+      type: string
+      enum:
+        - document
+        - article
+        - file
+        - url
+        - message
+
+    RecordActivityRequest:
+      type: object
+      properties:
+        activityType:
+          $ref: '#/components/schemas/ActivityType'
+        resourceType:
+          $ref: '#/components/schemas/ResourceType'
+        resourceId:
+          type: string
+        resourceTitle:
+          type: string
+        sourceType:
+          type: string
+          example: confluence
+        collectionName:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+          example:
+            duration: 120
+            scrollDepth: 0.75
+      required:
+        - activityType
+        - resourceType
+        - resourceId
+
+    RecordClickRequest:
+      type: object
+      properties:
+        query:
+          type: string
+          description: Search query
+        resultId:
+          type: string
+          description: Clicked result ID
+        resultPosition:
+          type: integer
+          minimum: 1
+          description: Position in results (1-indexed)
+        resultScore:
+          type: number
+          description: Original relevance score
+        collection:
+          type: string
+          description: Collection searched
+      required:
+        - query
+        - resultId
+        - resultPosition
+
+    PersonalizationSignalsResponse:
+      type: object
+      properties:
+        signals:
+          type: object
+          properties:
+            recentDocuments:
+              type: array
+              items:
+                type: object
+                properties:
+                  resourceId:
+                    type: string
+                  title:
+                    type: string
+                  viewedAt:
+                    type: string
+                    format: date-time
+                  viewCount:
+                    type: integer
+            topSources:
+              type: array
+              items:
+                type: object
+                properties:
+                  sourceType:
+                    type: string
+                  accessCount:
+                    type: integer
+                  lastAccessed:
+                    type: string
+                    format: date-time
+            clickSignals:
+              type: array
+              items:
+                type: object
+                properties:
+                  query:
+                    type: string
+                  resultId:
+                    type: string
+                  clickCount:
+                    type: integer
+        boosts:
+          type: object
+          properties:
+            documentBoosts:
+              type: object
+              additionalProperties:
+                type: number
+              example:
+                doc-123: 1.2
+                doc-456: 1.15
+            sourceBoosts:
+              type: object
+              additionalProperties:
+                type: number
+              example:
+                confluence: 1.15
+                notion: 1.1
+
+    SearchResult:
+      type: object
+      properties:
+        source_id:
+          type: string
+        source_type:
+          type: string
+        score:
+          type: number
+        title:
+          type: string
+      additionalProperties: true
+
+    PersonalizedResult:
+      allOf:
+        - $ref: '#/components/schemas/SearchResult'
+        - type: object
+          properties:
+            personalized_score:
+              type: number
+
+    PersonalizeResultsRequest:
+      type: object
+      properties:
+        query:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResult'
+      required:
+        - query
+        - results
+
+    PersonalizeResultsResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonalizedResult'
+        boosts_applied:
+          type: object
+          additionalProperties:
+            type: number
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string

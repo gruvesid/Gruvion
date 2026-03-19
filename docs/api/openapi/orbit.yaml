@@ -1,0 +1,555 @@
+openapi: 3.0.3
+info:
+  title: Gruveon Orbit Vector Operations API
+  description: Vector database operations for semantic search, indexing, and federated search
+  version: 1.0.0
+  contact:
+    name: Gruveon Support
+    email: support@gruveon.io
+
+servers:
+  - url: http://localhost:4000/api
+    description: Local AI service
+  - url: https://ai.gruveon.io/api
+    description: Production AI service
+
+tags:
+  - name: Collections
+    description: Vector collection management
+  - name: Indexing
+    description: Document indexing
+  - name: Search
+    description: Semantic search
+  - name: Scroll
+    description: Paginated collection browsing
+  - name: Federated Search
+    description: Multi-collection search
+
+paths:
+  /collections:
+    get:
+      tags:
+        - Collections
+      summary: List collections
+      operationId: listCollections
+      responses:
+        '200':
+          description: List of collections
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  collections:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Collection'
+
+  /collections/create:
+    post:
+      tags:
+        - Collections
+      summary: Create collection
+      operationId: createCollection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCollectionRequest'
+      responses:
+        '200':
+          description: Collection created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  collection:
+                    $ref: '#/components/schemas/Collection'
+
+  /collections/{name}:
+    delete:
+      tags:
+        - Collections
+      summary: Delete collection
+      operationId: deleteCollection
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Collection deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+
+  /collections/scroll:
+    post:
+      tags:
+        - Scroll
+      summary: Scroll collection
+      description: Paginated browse of collection contents without query
+      operationId: scrollCollection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScrollRequest'
+      responses:
+        '200':
+          description: Scroll results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScrollResponse'
+
+  /index:
+    post:
+      tags:
+        - Indexing
+      summary: Index documents
+      description: Index one or more documents into a collection
+      operationId: indexDocuments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexRequest'
+      responses:
+        '200':
+          description: Documents indexed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexResponse'
+
+  /index/batch:
+    post:
+      tags:
+        - Indexing
+      summary: Batch index documents
+      description: Index large document sets with progress tracking
+      operationId: batchIndexDocuments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchIndexRequest'
+      responses:
+        '202':
+          description: Batch indexing started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                  status:
+                    type: string
+                    enum: [pending, processing]
+
+  /search:
+    post:
+      tags:
+        - Search
+      summary: Semantic search
+      description: Search a collection using semantic similarity
+      operationId: semanticSearch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+
+  /search/federated:
+    post:
+      tags:
+        - Federated Search
+      summary: Federated search
+      description: Search across multiple collections with RRF result merging
+      operationId: federatedSearch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FederatedSearchRequest'
+      responses:
+        '200':
+          description: Federated search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FederatedSearchResponse'
+
+  /collections/export:
+    post:
+      tags:
+        - Collections
+      summary: Export collection
+      operationId: exportCollection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                collection:
+                  type: string
+                format:
+                  type: string
+                  enum: [jsonl, parquet]
+                  default: jsonl
+                include_vectors:
+                  type: boolean
+                  default: true
+              required:
+                - collection
+      responses:
+        '200':
+          description: Export file
+          content:
+            application/x-ndjson:
+              schema:
+                type: string
+
+  /collections/import:
+    post:
+      tags:
+        - Collections
+      summary: Import collection
+      operationId: importCollection
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                collection:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Import complete
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  imported:
+                    type: integer
+
+components:
+  schemas:
+    Collection:
+      type: object
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+        dimension:
+          type: integer
+          default: 1536
+      required:
+        - name
+        - count
+
+    CreateCollectionRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          pattern: ^[a-z0-9-]+$
+        dimension:
+          type: integer
+          default: 1536
+        distance_metric:
+          type: string
+          enum: [cosine, euclidean, dot]
+          default: cosine
+      required:
+        - name
+
+    ScrollRequest:
+      type: object
+      properties:
+        collection:
+          type: string
+        limit:
+          type: integer
+          default: 100
+          maximum: 1000
+        offset:
+          type: integer
+          default: 0
+        filters:
+          type: object
+          additionalProperties: true
+        include_vectors:
+          type: boolean
+          default: false
+      required:
+        - collection
+
+    ScrollResponse:
+      type: object
+      properties:
+        points:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              payload:
+                type: object
+                additionalProperties: true
+              vector:
+                type: array
+                items:
+                  type: number
+        total:
+          type: integer
+        has_more:
+          type: boolean
+        next_offset:
+          type: integer
+
+    ChunkingStrategy:
+      type: string
+      enum:
+        - auto
+        - recursive
+        - by_headers
+        - fixed_size
+        - semantic
+        - code_aware
+        - hierarchical
+
+    DocumentToIndex:
+      type: object
+      properties:
+        id:
+          type: string
+        content:
+          type: string
+        metadata:
+          type: object
+          properties:
+            title:
+              type: string
+            source:
+              type: string
+            url:
+              type: string
+              format: uri
+          additionalProperties: true
+      required:
+        - id
+        - content
+
+    IndexRequest:
+      type: object
+      properties:
+        collection:
+          type: string
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentToIndex'
+        chunking_strategy:
+          $ref: '#/components/schemas/ChunkingStrategy'
+        chunking_config:
+          type: object
+          properties:
+            chunk_size:
+              type: integer
+              default: 1000
+            chunk_overlap:
+              type: integer
+              default: 200
+            language:
+              type: string
+      required:
+        - collection
+        - documents
+
+    IndexResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        indexed:
+          type: integer
+        chunks_created:
+          type: integer
+        duration_ms:
+          type: integer
+
+    BatchIndexRequest:
+      type: object
+      properties:
+        collection:
+          type: string
+        source_type:
+          type: string
+        source_id:
+          type: string
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentToIndex'
+        webhook_url:
+          type: string
+          format: uri
+      required:
+        - collection
+        - documents
+
+    SearchRequest:
+      type: object
+      properties:
+        collection:
+          type: string
+        query:
+          type: string
+        limit:
+          type: integer
+          default: 10
+          maximum: 100
+        filters:
+          type: object
+          additionalProperties: true
+        rerank:
+          type: boolean
+          default: false
+        hybrid:
+          type: boolean
+          default: false
+      required:
+        - collection
+        - query
+
+    SearchResult:
+      type: object
+      properties:
+        id:
+          type: string
+        score:
+          type: number
+        content:
+          type: string
+        metadata:
+          type: object
+          properties:
+            title:
+              type: string
+            source:
+              type: string
+            url:
+              type: string
+          additionalProperties: true
+        chunk_index:
+          type: integer
+
+    SearchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResult'
+        query_embedding_time_ms:
+          type: integer
+        search_time_ms:
+          type: integer
+        total_results:
+          type: integer
+
+    FederatedSearchRequest:
+      type: object
+      properties:
+        collections:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        query:
+          type: string
+        limit:
+          type: integer
+          default: 10
+          maximum: 100
+        filters:
+          type: object
+          additionalProperties: true
+        rerank:
+          type: boolean
+          default: false
+        rrf_k:
+          type: integer
+          default: 60
+          description: RRF constant (higher = more weight to lower ranks)
+      required:
+        - collections
+        - query
+
+    FederatedSearchResult:
+      allOf:
+        - $ref: '#/components/schemas/SearchResult'
+        - type: object
+          properties:
+            rrf_score:
+              type: number
+            collection:
+              type: string
+
+    FederatedSearchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FederatedSearchResult'
+        collection_stats:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              searched:
+                type: boolean
+              results:
+                type: integer
+        total_results:
+          type: integer
+        search_time_ms:
+          type: integer

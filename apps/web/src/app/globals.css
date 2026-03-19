@@ -1,0 +1,875 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Override react-grid-layout default red drag placeholder */
+.react-grid-item.react-grid-placeholder {
+  background: #84cc16 !important; /* lime-500 — matches primary theme */
+  opacity: 0.15 !important;
+  border-radius: 12px;
+}
+
+/* Style resize handle to match theme */
+.react-grid-item > .react-resizable-handle::after {
+  border-right-color: rgba(132, 204, 22, 0.6) !important;
+  border-bottom-color: rgba(132, 204, 22, 0.6) !important;
+}
+
+@layer base {
+  /* Standard theme (default): Orbit cream + lime — current look */
+  :root,
+  [data-theme="standard"] {
+    --orbit-lime: 84 100% 50%;      /* #CCFC00 */
+    --orbit-teal: 99 21% 32%;       /* #4D6341 */
+    --orbit-emerald: 149 68% 39%;   /* #21A55E */
+    --background: 45 33% 97%;       /* off-white #F7F4EC */
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%;
+    --primary: 84 100% 50%;         /* lime #CCFC00 */
+    --primary-foreground: 0 0% 0%;
+    --secondary: 45 20% 94%;
+    --secondary-foreground: 0 0% 0%;
+    --muted: 45 20% 94%;
+    --muted-foreground: 0 0% 40%;
+    --accent: 84 100% 97%;
+    --accent-foreground: 0 0% 0%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 45 15% 90%;
+    --input: 45 15% 90%;
+    --ring: 84 100% 50%;
+    --radius: 0.5rem;
+  }
+
+  /* Light theme: clean white + lime accent */
+  [data-theme="light"] {
+    --orbit-lime: 84 100% 50%;
+    --orbit-teal: 99 21% 32%;
+    --orbit-emerald: 149 68% 39%;
+    --background: 0 0% 100%;
+    --foreground: 220 10% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 10% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 10% 10%;
+    --primary: 84 100% 50%;
+    --primary-foreground: 0 0% 0%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 220 10% 10%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 84 100% 97%;
+    --accent-foreground: 220 10% 10%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 84 100% 50%;
+    --radius: 0.5rem;
+  }
+
+  /* Dark theme */
+  [data-theme="dark"] {
+    --orbit-lime: 84 100% 50%;
+    --orbit-teal: 99 21% 42%;
+    --orbit-emerald: 149 68% 45%;
+    --background: 210 11% 7%;
+    --foreground: 210 8% 95%;
+    --card: 210 11% 10%;
+    --card-foreground: 210 8% 95%;
+    --popover: 210 11% 10%;
+    --popover-foreground: 210 8% 95%;
+    --primary: 84 100% 50%;
+    --primary-foreground: 0 0% 0%;
+    --secondary: 210 8% 16%;
+    --secondary-foreground: 210 8% 95%;
+    --muted: 210 8% 16%;
+    --muted-foreground: 210 5% 60%;
+    --accent: 210 8% 16%;
+    --accent-foreground: 210 8% 95%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 8% 95%;
+    --border: 210 8% 16%;
+    --input: 210 8% 16%;
+    --ring: 84 100% 50%;
+    --radius: 0.5rem;
+  }
+
+  /* Spider-Verse theme: Spider-Gwen palette — deep navy + cyan web glow */
+  [data-theme="spiderverse"] {
+    --orbit-lime: 185 100% 48%;    /* bright cyan (web glow) */
+    --orbit-teal: 185 75% 24%;     /* dark teal (loader center) */
+    --orbit-emerald: 185 95% 42%;
+    --background: 218 80% 5%;     /* deep navy #030d1f */
+    --foreground: 210 20% 97%;
+    --card: 218 70% 9%;
+    --card-foreground: 210 20% 97%;
+    --popover: 218 70% 9%;
+    --popover-foreground: 210 20% 97%;
+    --primary: 185 100% 48%;      /* bright cyan */
+    --primary-foreground: 218 80% 5%;
+    --secondary: 218 55% 15%;
+    --secondary-foreground: 210 20% 97%;
+    --muted: 218 52% 13%;
+    --muted-foreground: 210 12% 60%;
+    --accent: 185 80% 26%;        /* deeper cyan */
+    --accent-foreground: 210 20% 97%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 218 45% 19%;
+    --input: 218 45% 17%;
+    --ring: 185 100% 48%;
+    --radius: 0.5rem;
+  }
+
+  /* Anime theme (Harley Quinn): Spider-Verse / comic style — deep purple + hot pink, bold graphics vibe */
+  [data-theme="anime"] {
+    --orbit-lime: 330 100% 55%;     /* hot pink / magenta */
+    --orbit-teal: 330 80% 30%;     /* dark pink (loader center, no green) */
+    --orbit-emerald: 330 90% 50%;
+    --background: 270 45% 8%;
+    --foreground: 270 15% 95%;
+    --card: 270 40% 12%;
+    --card-foreground: 270 15% 95%;
+    --popover: 270 40% 12%;
+    --popover-foreground: 270 15% 95%;
+    --primary: 330 100% 55%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 270 35% 18%;
+    --secondary-foreground: 270 15% 95%;
+    --muted: 270 35% 18%;
+    --muted-foreground: 270 10% 65%;
+    --accent: 330 80% 25%;
+    --accent-foreground: 270 15% 95%;
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 270 30% 22%;
+    --input: 270 30% 22%;
+    --ring: 330 100% 55%;
+    --radius: 0.5rem;
+  }
+
+  /* Lion King theme: deep crimson sky + golden sun + warm ember glow */
+  [data-theme="lionking"] {
+    --orbit-lime: 38 100% 52%;     /* golden sun */
+    --orbit-teal: 38 80% 28%;      /* dark amber */
+    --orbit-emerald: 38 95% 45%;
+    --background: 0 80% 14%;      /* deep crimson red (outer sky) */
+    --foreground: 38 90% 90%;     /* warm cream-gold text */
+    --card: 0 72% 18%;
+    --card-foreground: 38 90% 90%;
+    --popover: 0 72% 18%;
+    --popover-foreground: 38 90% 90%;
+    --primary: 38 100% 52%;       /* golden sun */
+    --primary-foreground: 0 80% 10%;
+    --secondary: 0 62% 22%;
+    --secondary-foreground: 38 90% 90%;
+    --muted: 0 58% 20%;
+    --muted-foreground: 38 50% 62%;
+    --accent: 22 100% 52%;        /* warm orange inner glow */
+    --accent-foreground: 0 80% 10%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 55% 26%;
+    --input: 0 55% 24%;
+    --ring: 38 100% 52%;
+    --radius: 0.5rem;
+  }
+
+  /* Deadpool & Wolverine theme: Deadpool red + Wolverine gold on near-black */
+  [data-theme="deadpool"] {
+    --orbit-lime: 45 95% 50%;      /* Wolverine suit gold (active nav) */
+    --orbit-teal: 45 72% 28%;      /* dark gold */
+    --orbit-emerald: 45 88% 44%;
+    --background: 0 20% 7%;       /* near-black with red tint */
+    --foreground: 30 18% 94%;     /* warm cream */
+    --card: 0 16% 11%;
+    --card-foreground: 30 18% 94%;
+    --popover: 0 16% 11%;
+    --popover-foreground: 30 18% 94%;
+    --primary: 0 88% 46%;         /* Deadpool red */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 12% 17%;
+    --secondary-foreground: 30 18% 94%;
+    --muted: 0 10% 15%;
+    --muted-foreground: 30 10% 58%;
+    --accent: 45 95% 50%;         /* Wolverine gold */
+    --accent-foreground: 0 20% 7%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 15% 21%;
+    --input: 0 15% 19%;
+    --ring: 0 88% 46%;
+    --radius: 0.5rem;
+  }
+
+  /* Chupa Chups Bites: sunny candy-bag yellow + Chupa Chups orange + sour hot pink */
+  [data-theme="chupachups"] {
+    --orbit-lime: 330 100% 56%;    /* sour hot pink (candy coating) */
+    --orbit-teal: 330 80% 28%;     /* deep candy pink */
+    --orbit-emerald: 330 90% 48%;
+    --background: 46 90% 94%;      /* light candy-bag yellow #FDF4C3 */
+    --foreground: 28 45% 12%;      /* dark chocolate brown */
+    --card: 0 0% 100%;
+    --card-foreground: 28 45% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 28 45% 12%;
+    --primary: 26 100% 52%;        /* Chupa Chups logo orange */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 48 70% 90%;       /* pale candy yellow */
+    --secondary-foreground: 28 45% 12%;
+    --muted: 48 55% 93%;
+    --muted-foreground: 28 20% 44%;
+    --accent: 26 80% 92%;          /* light orange glow */
+    --accent-foreground: 28 45% 12%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 44 55% 82%;          /* warm golden border */
+    --input: 44 50% 88%;
+    --ring: 26 100% 52%;           /* orange focus ring */
+    --radius: 0.5rem;
+  }
+
+  /* Tailwind dark: variant uses .dark class; we add it only when data-theme="dark" (not anime) */
+  .dark {
+    --background: 210 11% 7%;
+    --foreground: 210 8% 95%;
+    --card: 210 11% 10%;
+    --card-foreground: 210 8% 95%;
+    --popover: 210 11% 10%;
+    --popover-foreground: 210 8% 95%;
+    --primary: 84 100% 50%;
+    --primary-foreground: 0 0% 0%;
+    --secondary: 210 8% 16%;
+    --secondary-foreground: 210 8% 95%;
+    --muted: 210 8% 16%;
+    --muted-foreground: 210 5% 60%;
+    --accent: 210 8% 16%;
+    --accent-foreground: 210 8% 95%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 8% 95%;
+    --border: 210 8% 16%;
+    --input: 210 8% 16%;
+    --ring: 84 100% 50%;
+  }
+}
+
+/* Global font scale — reduces all rem-based sizes to 87.5% of browser default (16px → 14px) */
+html {
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  html {
+    font-size: 13px;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 2px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.35);
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Dark-theme scrollbar override — slightly lighter thumb so it's visible against dark bg */
+[data-theme="dark"] *::-webkit-scrollbar-thumb,
+[data-theme="spiderverse"] *::-webkit-scrollbar-thumb,
+[data-theme="anime"] *::-webkit-scrollbar-thumb,
+[data-theme="lionking"] *::-webkit-scrollbar-thumb,
+[data-theme="deadpool"] *::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.25);
+}
+[data-theme="dark"] *::-webkit-scrollbar-thumb:hover,
+[data-theme="spiderverse"] *::-webkit-scrollbar-thumb:hover,
+[data-theme="anime"] *::-webkit-scrollbar-thumb:hover,
+[data-theme="lionking"] *::-webkit-scrollbar-thumb:hover,
+[data-theme="deadpool"] *::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.45);
+}
+.dark *::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.25);
+}
+.dark *::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.45);
+}
+
+/* Orbit page header — subtle lime-to-white gradient (PartyRock-style) */
+.orbit-page-header {
+  background: linear-gradient(90deg, rgba(204, 252, 0, 0.08) 0%, transparent 45%);
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+/* Orbit cards — soft shadow and border so they sit on cream background */
+.orbit-card {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  border: 1px solid hsl(var(--border));
+}
+
+/* Premium thin scrollbar for settings and dense pages */
+.scrollbar-premium {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+.scrollbar-premium::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-premium::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-premium::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 3px;
+}
+.scrollbar-premium::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.4);
+}
+
+/* Thin black scrollbar for dark panels (workflow nodes, etc.) */
+.scrollbar-dark {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(0 0% 25%) transparent;
+}
+.scrollbar-dark::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.scrollbar-dark::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-dark::-webkit-scrollbar-thumb {
+  background: hsl(0 0% 25%);
+  border-radius: 2px;
+}
+.scrollbar-dark::-webkit-scrollbar-thumb:hover {
+  background: hsl(0 0% 35%);
+}
+.scrollbar-dark::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Harley Quinn + Spider-Verse + Lion King + Deadpool: replace ALL green/success with theme primary — use html for max specificity */
+html[data-theme="deadpool"] .text-green-500,
+html[data-theme="deadpool"] .text-green-600,
+html[data-theme="deadpool"] .text-green-700,
+html[data-theme="deadpool"] .text-green-800,
+html[data-theme="deadpool"] .text-emerald-400,
+html[data-theme="deadpool"] .text-emerald-500,
+html[data-theme="deadpool"] .text-emerald-600,
+html[data-theme="deadpool"] .text-emerald-800 { color: hsl(45 95% 50%) !important; }
+html[data-theme="deadpool"] .bg-green-50,
+html[data-theme="deadpool"] .bg-green-100 { background-color: hsl(45 95% 50% / 0.12) !important; }
+html[data-theme="deadpool"] .border-green-200 { border-color: hsl(45 95% 50% / 0.4) !important; }
+html[data-theme="deadpool"] .bg-emerald-50,
+html[data-theme="deadpool"] .bg-emerald-200,
+html[data-theme="deadpool"] .bg-emerald-500\/10,
+html[data-theme="deadpool"] .bg-emerald-500\/5,
+html[data-theme="deadpool"] .bg-emerald-600\/10 { background-color: hsl(45 95% 50% / 0.12) !important; }
+html[data-theme="deadpool"] .bg-emerald-500,
+html[data-theme="deadpool"] .bg-emerald-600,
+html[data-theme="deadpool"] .bg-green-600,
+html[data-theme="deadpool"] .bg-green-700,
+html[data-theme="deadpool"] .hover\:bg-emerald-700:hover,
+html[data-theme="deadpool"] .hover\:bg-green-700:hover { background-color: hsl(45 95% 50%) !important; }
+html[data-theme="deadpool"] .border-emerald-200,
+html[data-theme="deadpool"] .border-emerald-500\/20 { border-color: hsl(45 95% 50% / 0.4) !important; }
+html[data-theme="deadpool"] .text-orbit-emerald { color: hsl(45 95% 50%) !important; }
+html[data-theme="deadpool"] .ring-emerald-500\/20 { --tw-ring-color: hsl(45 95% 50% / 0.2) !important; }
+html[data-theme="deadpool"] .to-emerald-500\/20 { --tw-gradient-to: hsl(45 95% 50% / 0.2) !important; }
+
+html[data-theme="lionking"] .text-green-500,
+html[data-theme="lionking"] .text-green-600,
+html[data-theme="lionking"] .text-green-700,
+html[data-theme="lionking"] .text-green-800,
+html[data-theme="lionking"] .text-emerald-400,
+html[data-theme="lionking"] .text-emerald-500,
+html[data-theme="lionking"] .text-emerald-600,
+html[data-theme="lionking"] .text-emerald-800 { color: hsl(var(--primary)) !important; }
+html[data-theme="lionking"] .bg-green-50,
+html[data-theme="lionking"] .bg-green-100 { background-color: hsl(var(--primary) / 0.15) !important; }
+html[data-theme="lionking"] .border-green-200 { border-color: hsl(var(--primary) / 0.4) !important; }
+html[data-theme="lionking"] .bg-emerald-50,
+html[data-theme="lionking"] .bg-emerald-200,
+html[data-theme="lionking"] .bg-emerald-500\/10,
+html[data-theme="lionking"] .bg-emerald-500\/5,
+html[data-theme="lionking"] .bg-emerald-600\/10 { background-color: hsl(var(--primary) / 0.15) !important; }
+html[data-theme="lionking"] .bg-emerald-500,
+html[data-theme="lionking"] .bg-emerald-600,
+html[data-theme="lionking"] .bg-green-600,
+html[data-theme="lionking"] .bg-green-700,
+html[data-theme="lionking"] .hover\:bg-emerald-700:hover,
+html[data-theme="lionking"] .hover\:bg-green-700:hover { background-color: hsl(var(--primary)) !important; }
+html[data-theme="lionking"] .border-emerald-200,
+html[data-theme="lionking"] .border-emerald-500\/20 { border-color: hsl(var(--primary) / 0.4) !important; }
+html[data-theme="lionking"] .text-orbit-emerald { color: hsl(var(--primary)) !important; }
+html[data-theme="lionking"] .bg-primary { background-color: hsl(var(--primary)) !important; }
+html[data-theme="lionking"] .ring-emerald-500\/20 { --tw-ring-color: hsl(var(--primary) / 0.2) !important; }
+html[data-theme="lionking"] .to-emerald-500\/20 { --tw-gradient-to: hsl(var(--primary) / 0.2) !important; }
+
+html[data-theme="anime"] .text-green-500,
+html[data-theme="anime"] .text-green-600,
+html[data-theme="anime"] .text-green-700,
+html[data-theme="anime"] .text-green-800,
+html[data-theme="spiderverse"] .text-green-500,
+html[data-theme="spiderverse"] .text-green-600,
+html[data-theme="spiderverse"] .text-green-700,
+html[data-theme="spiderverse"] .text-green-800,
+html[data-theme="anime"] .text-emerald-400,
+html[data-theme="anime"] .text-emerald-500,
+html[data-theme="anime"] .text-emerald-600,
+html[data-theme="anime"] .text-emerald-800,
+html[data-theme="spiderverse"] .text-emerald-400,
+html[data-theme="spiderverse"] .text-emerald-500,
+html[data-theme="spiderverse"] .text-emerald-600,
+html[data-theme="spiderverse"] .text-emerald-800 {
+  color: hsl(var(--primary)) !important;
+}
+html[data-theme="anime"] .bg-green-50,
+html[data-theme="spiderverse"] .bg-green-50 {
+  background-color: hsl(var(--primary) / 0.1) !important;
+}
+html[data-theme="anime"] .bg-green-100,
+html[data-theme="spiderverse"] .bg-green-100 {
+  background-color: hsl(var(--primary) / 0.2) !important;
+}
+html[data-theme="anime"] .border-green-200,
+html[data-theme="spiderverse"] .border-green-200 {
+  border-color: hsl(var(--primary) / 0.4) !important;
+}
+html[data-theme="anime"] .bg-emerald-50,
+html[data-theme="anime"] .bg-emerald-200,
+html[data-theme="anime"] .bg-emerald-500\/10,
+html[data-theme="anime"] .bg-emerald-500\/5,
+html[data-theme="anime"] .bg-emerald-600\/10,
+html[data-theme="spiderverse"] .bg-emerald-50,
+html[data-theme="spiderverse"] .bg-emerald-200,
+html[data-theme="spiderverse"] .bg-emerald-500\/10,
+html[data-theme="spiderverse"] .bg-emerald-500\/5,
+html[data-theme="spiderverse"] .bg-emerald-600\/10 {
+  background-color: hsl(var(--primary) / 0.15) !important;
+}
+html[data-theme="anime"] .bg-emerald-500,
+html[data-theme="anime"] .bg-emerald-600,
+html[data-theme="anime"] .hover\:bg-emerald-700:hover,
+html[data-theme="spiderverse"] .bg-emerald-500,
+html[data-theme="spiderverse"] .bg-emerald-600,
+html[data-theme="spiderverse"] .hover\:bg-emerald-700:hover {
+  background-color: hsl(var(--primary)) !important;
+}
+html[data-theme="anime"] .border-emerald-200,
+html[data-theme="anime"] .border-emerald-500\/20,
+html[data-theme="spiderverse"] .border-emerald-200,
+html[data-theme="spiderverse"] .border-emerald-500\/20 {
+  border-color: hsl(var(--primary) / 0.4) !important;
+}
+html[data-theme="anime"] .text-orbit-emerald,
+html[data-theme="spiderverse"] .text-orbit-emerald {
+  color: hsl(var(--primary)) !important;
+}
+html[data-theme="anime"] .accent-emerald-600,
+html[data-theme="spiderverse"] .accent-emerald-600 {
+  accent-color: hsl(var(--primary)) !important;
+}
+html[data-theme="anime"] .focus\:border-emerald-500:focus,
+html[data-theme="spiderverse"] .focus\:border-emerald-500:focus {
+  border-color: hsl(var(--primary)) !important;
+}
+html[data-theme="anime"] .bg-emerald-500,
+html[data-theme="anime"] .bg-emerald-600,
+html[data-theme="anime"] .bg-green-600,
+html[data-theme="anime"] .bg-green-700,
+html[data-theme="spiderverse"] .bg-emerald-500,
+html[data-theme="spiderverse"] .bg-emerald-600,
+html[data-theme="spiderverse"] .bg-green-600,
+html[data-theme="spiderverse"] .bg-green-700 {
+  background-color: hsl(var(--primary)) !important;
+}
+html[data-theme="anime"] .hover\:bg-emerald-700:hover,
+html[data-theme="anime"] .hover\:bg-green-700:hover,
+html[data-theme="spiderverse"] .hover\:bg-emerald-700:hover,
+html[data-theme="spiderverse"] .hover\:bg-green-700:hover {
+  background-color: hsl(var(--primary) / 0.9) !important;
+}
+html[data-theme="anime"] .ring-emerald-500\/20,
+html[data-theme="spiderverse"] .ring-emerald-500\/20 {
+  --tw-ring-color: hsl(var(--primary) / 0.2) !important;
+}
+/* Force primary to accent in anime + Spider-Verse (buttons, badges, default card) */
+html[data-theme="anime"] .bg-primary,
+html[data-theme="anime"] button.bg-primary,
+html[data-theme="spiderverse"] .bg-primary,
+html[data-theme="spiderverse"] button.bg-primary {
+  background-color: hsl(var(--primary)) !important;
+}
+html[data-theme="anime"] .bg-primary\/5,
+html[data-theme="anime"] .bg-primary\/10,
+html[data-theme="spiderverse"] .bg-primary\/5,
+html[data-theme="spiderverse"] .bg-primary\/10 {
+  background-color: hsl(var(--primary) / 0.08) !important;
+}
+html[data-theme="anime"] .border-primary\/50,
+html[data-theme="spiderverse"] .border-primary\/50 {
+  border-color: hsl(var(--primary) / 0.5) !important;
+}
+
+/* Code converter: gradient "Ready to convert" box — use theme primary instead of emerald in anime/Spider-Verse */
+html[data-theme="anime"] .to-emerald-500\/20,
+html[data-theme="spiderverse"] .to-emerald-500\/20 {
+  --tw-gradient-to: hsl(var(--primary) / 0.2) !important;
+}
+
+/* Chupa Chups: orange page-header gradient + replace emerald/green with candy pink */
+html[data-theme="chupachups"] .orbit-page-header {
+  background: linear-gradient(90deg, rgba(255, 107, 0, 0.10) 0%, transparent 45%);
+}
+html[data-theme="chupachups"] .text-green-500,
+html[data-theme="chupachups"] .text-green-600,
+html[data-theme="chupachups"] .text-green-700,
+html[data-theme="chupachups"] .text-green-800,
+html[data-theme="chupachups"] .text-emerald-400,
+html[data-theme="chupachups"] .text-emerald-500,
+html[data-theme="chupachups"] .text-emerald-600,
+html[data-theme="chupachups"] .text-emerald-800 { color: hsl(330 100% 56%) !important; }
+html[data-theme="chupachups"] .bg-green-50,
+html[data-theme="chupachups"] .bg-green-100 { background-color: hsl(330 100% 56% / 0.10) !important; }
+html[data-theme="chupachups"] .border-green-200 { border-color: hsl(330 100% 56% / 0.35) !important; }
+html[data-theme="chupachups"] .bg-emerald-50,
+html[data-theme="chupachups"] .bg-emerald-200,
+html[data-theme="chupachups"] .bg-emerald-500\/10,
+html[data-theme="chupachups"] .bg-emerald-500\/5,
+html[data-theme="chupachups"] .bg-emerald-600\/10 { background-color: hsl(330 100% 56% / 0.12) !important; }
+html[data-theme="chupachups"] .bg-emerald-500,
+html[data-theme="chupachups"] .bg-emerald-600,
+html[data-theme="chupachups"] .bg-green-600,
+html[data-theme="chupachups"] .bg-green-700,
+html[data-theme="chupachups"] .hover\:bg-emerald-700:hover,
+html[data-theme="chupachups"] .hover\:bg-green-700:hover { background-color: hsl(330 100% 56%) !important; }
+html[data-theme="chupachups"] .border-emerald-200,
+html[data-theme="chupachups"] .border-emerald-500\/20 { border-color: hsl(330 100% 56% / 0.35) !important; }
+html[data-theme="chupachups"] .text-orbit-emerald { color: hsl(330 100% 56%) !important; }
+html[data-theme="chupachups"] .ring-emerald-500\/20 { --tw-ring-color: hsl(330 100% 56% / 0.2) !important; }
+html[data-theme="chupachups"] .to-emerald-500\/20 { --tw-gradient-to: hsl(330 100% 56% / 0.2) !important; }
+
+/* Links — emerald for secondary accent (use class .text-orbit-emerald when needed) */
+.text-orbit-emerald { color: #21A55E; }
+.text-orbit-emerald:hover { color: #1a8349; }
+
+/* Shimmer loading animation for code converter */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    hsl(210 8% 95%) 25%,
+    hsl(210 8% 90%) 50%,
+    hsl(210 8% 95%) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* Code block styling */
+.code-block {
+  display: block;
+  width: max-content;    /* explicit: be as wide as content, ignore container */
+  min-width: 100%;       /* at least fill the scroll container */
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 4;
+  /* No overflow here — the .code-scroll-container parent owns scroll */
+}
+
+/* Scroll container that wraps a .code-block — owns both H and V scroll */
+.code-scroll-container {
+  overflow: auto;
+  background: #1e1e1e;
+}
+
+.code-scroll-container::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.code-scroll-container::-webkit-scrollbar-track {
+  background: #1e1e1e;
+}
+
+.code-scroll-container::-webkit-scrollbar-thumb {
+  background: #424242;
+  border-radius: 4px;
+}
+
+.code-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+/* ── Orbit animation (auth pages) ── */
+@keyframes orbit-spin {
+  0%   { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes orbit-pulse {
+  0%   { transform: translate(-50%, -50%) scale(1); opacity: 0.45; }
+  50%  { opacity: 0.2; }
+  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+
+@keyframes orbit-path-1 {
+  0%   { transform: translate(-50%, -50%) rotate(0deg)   translateX(46px) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg) translateX(46px) rotate(-360deg); }
+}
+@keyframes orbit-path-2 {
+  0%   { transform: translate(-50%, -50%) rotate(0deg)   translateX(56px) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg) translateX(56px) rotate(-360deg); }
+}
+@keyframes orbit-path-3 {
+  0%   { transform: translate(-50%, -50%) rotate(0deg)   translateX(66px) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg) translateX(66px) rotate(-360deg); }
+}
+
+@keyframes orbit-logo-glow {
+  0%, 100% { box-shadow: 0 6px 24px rgba(0,0,0,.3), 0 0 16px rgba(74,222,128,.1); }
+  50%      { box-shadow: 0 6px 24px rgba(0,0,0,.3), 0 0 36px rgba(74,222,128,.3); }
+}
+
+.orbit-center {
+  animation: orbit-logo-glow 3s ease-in-out infinite;
+}
+.orbit-ring-1 {
+  animation: orbit-spin 1.2s cubic-bezier(.68,-.55,.265,1.55) infinite;
+}
+.orbit-ring-2 {
+  animation: orbit-spin 2s cubic-bezier(.68,-.55,.265,1.55) infinite reverse;
+}
+.orbit-ring-3 {
+  animation: orbit-spin 1.8s linear infinite;
+}
+.orbit-ring-4 {
+  animation: orbit-spin 2.5s linear infinite reverse;
+}
+.orbit-pulse-ring {
+  animation: orbit-pulse 2s ease-out infinite;
+}
+.orbit-particle-a { animation: orbit-path-1 3s   linear infinite; }
+.orbit-particle-b { animation: orbit-path-2 4s   linear infinite; }
+.orbit-particle-c { animation: orbit-path-3 5s   linear infinite; }
+
+/* ── Code Converter Styles ── */
+
+/* Toolbar with subtle bottom shadow */
+.converter-toolbar {
+  background: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+/* Convert button — Orbit lime CTA */
+.converter-btn-convert {
+  background: #CCFC00;
+  color: #000;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: all 0.2s;
+}
+.converter-btn-convert:hover:not(:disabled) {
+  background: #b8e300;
+  box-shadow: 0 2px 8px rgba(204, 252, 0, 0.35);
+  transform: translateY(-1px);
+}
+.converter-btn-convert:disabled {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  box-shadow: none;
+}
+
+/* Left panel width control */
+.converter-panel-width {
+  width: 50%;
+  min-width: 0;
+  flex-shrink: 0;
+}
+@media (max-width: 1024px) {
+  .converter-panel-width {
+    width: 48%;
+  }
+}
+@media (max-width: 640px) {
+  .converter-panel-width {
+    width: 100%;
+  }
+}
+
+/* Filter pills */
+.converter-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+  border: 1px solid transparent;
+  transition: all 0.15s;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.converter-filter-pill:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+.converter-filter-pill-active {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+}
+.converter-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(0, 0, 0, 0.1);
+}
+.converter-filter-pill-active .converter-filter-count {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Component sidebar */
+.converter-sidebar {
+  background: hsl(var(--card));
+}
+.converter-sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+.converter-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.converter-sidebar::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 2px;
+}
+
+/* Component list item */
+.converter-component-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid hsl(var(--border) / 0.5);
+  transition: all 0.15s;
+  cursor: pointer;
+}
+.converter-component-item:hover {
+  background: hsl(var(--accent));
+}
+.converter-component-item-active {
+  background: hsl(var(--accent));
+  border-left: 3px solid hsl(var(--primary));
+  padding-left: 10px;
+}
+
+/* Code line numbers — IDE style (flex-per-line, reliable horizontal scroll) */
+.converter-code-lines {
+  display: block;
+  /* Width driven by the widest line — scroll container handles overflow */
+  min-width: 100%;
+}
+.converter-code-line {
+  display: flex;
+  flex-wrap: nowrap;     /* never wrap — long lines stay on one row */
+  align-items: flex-start;
+  line-height: 1.6;
+}
+.converter-code-line:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.converter-line-number {
+  flex: none;            /* fixed width, never shrink */
+  width: 52px;
+  padding: 0 12px 0 16px;
+  text-align: right;
+  color: #555;
+  user-select: none;
+  font-size: 12px;
+  border-right: 1px solid #2d2d2d;
+  white-space: nowrap;
+  line-height: inherit;
+}
+.converter-line-content {
+  flex: none;            /* don't shrink — let content dictate width */
+  padding-left: 16px;
+  white-space: pre;      /* preserve spaces, no wrapping */
+  line-height: inherit;
+}
+
+/* Token usage chips */
+.converter-usage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: hsl(var(--muted));
+  font-size: 11px;
+}
+.converter-usage-cost {
+  background: hsl(160 60% 95%);
+}
+.dark .converter-usage-cost {
+  background: hsl(160 30% 15%);
+}
+
+/* Dark shimmer override for code panels */
+.bg-\[\\#1e1e1e\] .animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    #2a2a2a 25%,
+    #333 50%,
+    #2a2a2a 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}

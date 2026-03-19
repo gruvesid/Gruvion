@@ -1,0 +1,15 @@
+{
+  "name": "@gruveon/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platform SDK for Gruveon: agents, knowledge search, connectors, audit",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  }
+}

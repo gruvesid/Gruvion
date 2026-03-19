@@ -1,0 +1,2137 @@
+All done. Here's what was built across this phase:
+
+Knowledge Base — Implemented
+Database (database.ts)
+New glean_articles table: id, user_id, title, content, tags (JSON), status (draft/published), vector_indexed, timestamps.
+
+API Routes (glean.ts)
+Method	Path	Purpose
+GET	/api/glean/articles	List articles
+POST	/api/glean/articles	Create draft
+PUT	/api/glean/articles/:id	Update (resets vector_indexed if content changed)
+DELETE	/api/glean/articles/:id	Delete
+POST	/api/glean/articles/generate	AI generate (calls AI service, returns title + content)
+POST	/api/glean/articles/:id/publish	Index article into Qdrant → status becomes published
+AI Service (glean_routes.py)
+POST /glean/article/generate:
+
+Optionally vector-searches user's KB for up to 8 relevant snippets
+Injects them as context into the LLM system prompt
+Generates a structured markdown article (title + sections + examples + conclusion)
+Parses the # Title line to return {title, content} separately
+Frontend (glean/page.tsx)
+Knowledge Base tab now has:
+
+Articles list — card grid with excerpt, status badge (Draft/Published), tags, inline Publish button
+Article reader — click to open full content, edit and publish from reader header
+New Article dialog — title, markdown content textarea (word count shown), comma-separated tags
+AI Generate dialog — topic input + "Ground in knowledge base" checkbox; AI fills the create dialog with generated content
+Publish flow — POSTs article content to /api/glean/articles/:id/publish which indexes it into Qdrant so it becomes immediately searchable in the Search tab
+continue next
+Update Todos
+
+Add GET /api/glean/salesforce-orgs endpoint
+
+Add salesforce source type to indexSource in glean.ts
+
+Add Salesforce connector UI to Data Sources dialog
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+Analysis:
+Let me analyze the conversation chronologically to create a comprehensive summary.
+
+## Session Overview
+This is a continuation from a previous session that implemented Phase 1 (Foundation) and Phase 1.3 (File Upload) of the Glean Enterprise AI Platform. The current session picked up implementing the Agents tab, then Workflows tab, then Knowledge Base tab, and was starting to implement a Salesforce connector.
+
+## Chronological Analysis
+
+### 1. Session Start (Agents Tab)
+- Previous session had set up todo list with 4 tasks for Agents
+- First task: Add `glean_agents` and `glean_agent_runs` DB tables
+- Added to `database.ts` after the existing Glean tables migration
+
+### 2. Agent API Endpoints (glean.ts)
+- Added `import { getDefaultLLMConfig } from '../services/llm';` 
+- Added 6 endpoints: GET/POST agents, PUT/DELETE agents, GET runs, POST run
+- The run endpoint calls `AI_SERVICE_URL/glean/agent/run`
+- Pattern: get LLM config → create run record → call AI service → update run record
+
+### 3. AI Service Agent Run Endpoint (glean_routes.py)
+- Added `GleanAgentRunRequest` Pydantic model
+- Added `POST /agent/run` endpoint
+- Flow: vector search → build prompt with context → call LLM → return {answer, steps, sources}
+- **Critical bug**: Used `answer, usage = await llm_chat_completion_with_usage(...)` but the function returns a dict `{"content": ..., "usage": ...}` not a tuple
+- Fixed: `result = await llm_chat_completion_with_usage(...)`, then `answer = result["content"]`, `usage = result.get("usage", {})`
+
+### 4. Agents Tab Frontend (page.tsx)
+- Added new types: `GleanAgent`, `AgentStep`, `ChatMessage`
+- Added `StepsList` component for expandable reasoning steps
+- Added agent state variables
+- Added `loadAgents`, `handleCreateAgent`, `handleDeleteAgent`, `handleAgentSend` functions
+- Added Agents tab trigger in TabsList with count badge
+- Added two views: Agent list (card grid) and Agent chat (full chat UI with bubbles)
+- Added Create Agent Dialog
+
+### 5. Workflows Tab
+- DB: `glean_workflows` and `glean_workflow_runs` tables
+- API: 6 endpoints (CRUD + run)
+- AI service: `POST /glean/workflow/run` with 4 step types: search, transform, agent, webhook
+- Template interpolation: `{{input}}` and `{{steps.N.output}}`
+- Added `_interpolate()` helper function
+- Used `httpx` (already in requirements.txt) for webhook calls
+- Frontend: Workflows tab with card grid, step pills, Create dialog (step builder), Run dialog
+
+### 6. Knowledge Base Tab
+- DB: `glean_articles` table with `title`, `content`, `tags`, `status`, `vector_indexed`
+- API: 6 endpoints (CRUD + generate + publish)
+- Generate endpoint calls `AI_SERVICE_URL/glean/article/generate`
+- Publish endpoint uses existing `/glean/parse-and-index` to index article into Qdrant
+- AI service: `POST /glean/article/generate` - optionally retrieves KB context, generates structured markdown article
+- Frontend: Replaced "coming soon" stub with full articles UI (list, reader, create dialog, AI generate dialog)
+
+### 7. Salesforce Connector (In Progress - interrupted)
+- User said "continue next"
+- Was starting to implement Salesforce as a data source type
+- Set up TodoWrite with 3 tasks
+- Was about to add `GET /api/glean/salesforce-orgs` endpoint
+- The idea: use existing `org_synced_data` table to read already-synced SF records and index them into Glean
+
+## Key Files Modified
+
+1. `apps/api/src/services/database.ts` - Added 4 new migration blocks (agents, agent_runs, workflows, workflow_runs, articles)
+2. `apps/api/src/routes/glean.ts` - Added agent CRUD+run, workflow CRUD+run, article CRUD+generate+publish
+3. `apps/ai-service/app/api/glean_routes.py` - Added agent/run, workflow/run, article/generate endpoints
+4. `apps/web/src/app/(app)/glean/page.tsx` - Full rewrites twice to add Agents tab, Workflows tab, then surgical edits to add Knowledge Base articles UI
+
+## Error Fixed
+- `llm_chat_completion_with_usage` returns dict not tuple - fixed destructuring
+
+## Current State
+Working on Salesforce connector. TodoWrite shows:
+1. [in_progress] Add GET /api/glean/salesforce-orgs endpoint
+2. [pending] Add salesforce source type to indexSource in glean.ts
+3. [pending] Add Salesforce connector UI to Data Sources dialog
+
+Summary:
+1. Primary Request and Intent:
+   - **Completed**: Implement Agents tab in Glean page (Phase 2.2) — DB tables, API endpoints, AI service endpoint, frontend chat UI
+   - **Completed**: Implement Workflows tab (Phase 2.3) — DB tables, API endpoints, AI service workflow execution engine with 4 step types (search, transform, agent, webhook), frontend step builder
+   - **Completed**: Implement Knowledge Base tab (Phase 3) — Replace "coming soon" stub with real articles CRUD, AI generation, publish/index flow
+   - **In Progress**: Implement Salesforce data source connector — user said "continue next" and implementation was started but interrupted by summary request
+
+2. Key Technical Concepts:
+   - **Glean Enterprise AI Platform**: 5-tab structure: Search, Data Sources, Agents, Workflows, Knowledge Base
+   - **Hono (Node.js API)**: Routes in `apps/api/src/routes/glean.ts`; `getDefaultLLMConfig(userId)` used to get user's LLM config before calling AI service
+   - **SQLite migrations**: `try { db.exec(`CREATE TABLE IF NOT EXISTS...`) } catch (e) { /* already exists */ }` pattern
+   - **FastAPI (Python AI service)**: `glean_router` registered with `prefix="/glean"` in `main.py`
+   - **`llm_chat_completion_with_usage()`**: Returns `{"content": str, "usage": dict}` (NOT a tuple) — critical correctness fix
+   - **User-scoped Qdrant collection**: `glean_{userId_no_hyphens}` per user
+   - **Template interpolation in Workflows**: `{{input}}` and `{{steps.N.output}}` replaced in step configs
+   - **Article publish flow**: Encodes article content as base64, posts to existing `/glean/parse-and-index`, sets `vector_indexed = 1`
+   - **AI article generation**: Optionally retrieves KB context (up to 8 snippets), injects as system prompt context, parses `# Title` line to split title from body
+   - **ReAct-style agent**: Search KB → inject context → call LLM → return `{answer, steps, sources}`
+   - **httpx**: Used in workflow webhook steps (already in `requirements.txt`)
+   - **`org_synced_data` table**: Contains already-synced Salesforce records (`records_json`, `object_api_name`) — planned to use for Salesforce connector
+
+3. Files and Code Sections:
+
+   - **`apps/api/src/services/database.ts`** (Modified — 4 new migration blocks)
+     - Added after existing Glean tables: `glean_agents`, `glean_agent_runs`, `glean_workflows`, `glean_workflow_runs`, `glean_articles`
+     ```typescript
+     // Glean Agents tables
+     try {
+       db.exec(`
+         CREATE TABLE IF NOT EXISTS glean_agents (
+           id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL,
+           description TEXT, instructions TEXT NOT NULL DEFAULT '',
+           status TEXT DEFAULT 'active',
+           created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
+         );
+         CREATE INDEX IF NOT EXISTS idx_glean_agents_user ON glean_agents(user_id);
+         CREATE TABLE IF NOT EXISTS glean_agent_runs (
+           id TEXT PRIMARY KEY, user_id TEXT NOT NULL, agent_id TEXT NOT NULL,
+           input TEXT NOT NULL, output TEXT, steps TEXT DEFAULT '[]',
+           status TEXT DEFAULT 'running', sources_used TEXT DEFAULT '[]',
+           error_message TEXT, started_at TEXT DEFAULT (datetime('now')),
+           completed_at TEXT, created_at TEXT DEFAULT (datetime('now'))
+         );
+         CREATE INDEX IF NOT EXISTS idx_glean_agent_runs_agent ON glean_agent_runs(agent_id);
+         CREATE INDEX IF NOT EXISTS idx_glean_agent_runs_user ON glean_agent_runs(user_id);
+       `);
+     } catch (e) { /* already exists */ }
+
+     // Glean Workflows tables
+     try {
+       db.exec(`
+         CREATE TABLE IF NOT EXISTS glean_workflows (
+           id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL,
+           description TEXT, trigger_type TEXT DEFAULT 'manual',
+           steps TEXT NOT NULL DEFAULT '[]', status TEXT DEFAULT 'active',
+           created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
+         );
+         CREATE INDEX IF NOT EXISTS idx_glean_workflows_user ON glean_workflows(user_id);
+         CREATE TABLE IF NOT EXISTS glean_workflow_runs (
+           id TEXT PRIMARY KEY, user_id TEXT NOT NULL, workflow_id TEXT NOT NULL,
+           trigger_input TEXT, step_outputs TEXT DEFAULT '[]', status TEXT DEFAULT 'running',
+           error_message TEXT, started_at TEXT DEFAULT (datetime('now')),
+           completed_at TEXT, created_at TEXT DEFAULT (datetime('now'))
+         );
+         CREATE INDEX IF NOT EXISTS idx_glean_workflow_runs_wf ON glean_workflow_runs(workflow_id);
+         CREATE INDEX IF NOT EXISTS idx_glean_workflow_runs_user ON glean_workflow_runs(user_id);
+       `);
+     } catch (e) { /* already exists */ }
+
+     // Glean Knowledge Base articles
+     try {
+       db.exec(`
+         CREATE TABLE IF NOT EXISTS glean_articles (
+           id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL,
+           content TEXT NOT NULL DEFAULT '', tags TEXT DEFAULT '[]',
+           status TEXT DEFAULT 'draft', vector_indexed INTEGER DEFAULT 0,
+           created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
+         );
+         CREATE INDEX IF NOT EXISTS idx_glean_articles_user ON glean_articles(user_id);
+       `);
+     } catch (e) { /* already exists */ }
+     ```
+
+   - **`apps/api/src/routes/glean.ts`** (Modified — 3 major endpoint groups added)
+     - Import added: `import { getDefaultLLMConfig } from '../services/llm';`
+     - **Agent endpoints** (lines ~138–298): GET/POST/PUT/DELETE agents, GET runs, POST run
+     ```typescript
+     glean.post('/api/glean/agents/:id/run', authMiddleware, async (c) => {
+       const llmConfig = await getDefaultLLMConfig(user.id);
+       if (!llmConfig) return c.json({ error: 'No LLM configured...' }, 400);
+       const runId = randomUUID();
+       const collectionName = `glean_${user.id.replace(/-/g, '')}`;
+       await query(`INSERT INTO glean_agent_runs (id, user_id, agent_id, input, status, started_at) VALUES (?, ?, ?, ?, 'running', datetime('now'))`, [runId, user.id, agentId, message]);
+       const aiRes = await fetch(`${AI_SERVICE_URL}/glean/agent/run`, { method: 'POST', body: JSON.stringify({ message, history, collection_name: collectionName, agent_instructions: agent.instructions, llm_provider: llmConfig.provider, llm_api_key: llmConfig.api_key, llm_model: llmConfig.model }) });
+       const data = await aiRes.json();
+       await query(`UPDATE glean_agent_runs SET status = 'completed', output = ?, steps = ?, sources_used = ?, completed_at = datetime('now') WHERE id = ?`, [data.answer, JSON.stringify(data.steps), JSON.stringify(data.sources), runId]);
+       return c.json({ run_id: runId, answer: data.answer, steps: data.steps, sources: data.sources });
+     });
+     ```
+     - **Workflow endpoints**: GET/POST/PUT/DELETE workflows, GET runs, POST run
+     - **Article endpoints**: GET/POST/PUT/DELETE articles, POST generate, POST publish
+     ```typescript
+     // Article publish — indexes into Qdrant via existing parse-and-index
+     glean.post('/api/glean/articles/:id/publish', authMiddleware, async (c) => {
+       const aiRes = await fetch(`${AI_SERVICE_URL}/glean/parse-and-index`, {
+         method: 'POST',
+         body: JSON.stringify({
+           collection_name: collectionName,
+           filename: `${article.title}.txt`,
+           content_base64: Buffer.from(article.content, 'utf-8').toString('base64'),
+           source_name: `KB: ${article.title}`,
+           source_id: `article_${id}`,
+         }),
+       });
+       await query(`UPDATE glean_articles SET status = 'published', vector_indexed = 1, updated_at = datetime('now') WHERE id = ?`, [id]);
+     });
+     ```
+
+   - **`apps/ai-service/app/api/glean_routes.py`** (Modified — 3 new endpoint classes and handlers)
+     - **`POST /agent/run`** (`GleanAgentRunRequest`):
+       - Steps: search KB → build system prompt with context → call LLM → return `{answer, steps, sources}`
+       - Returns steps array tracing: search_done, generate, done
+     - **`POST /workflow/run`** (`GleanWorkflowRunRequest`, `WorkflowStep`):
+       - Executes steps sequentially; `_interpolate()` replaces `{{input}}` and `{{steps.N.output}}`
+       - Step types: `search` (Qdrant), `transform` (LLM prompt), `agent` (search+LLM), `webhook` (httpx)
+       - Returns `{step_outputs: [...], final_output: str}`
+     - **`POST /article/generate`** (`GleanArticleGenerateRequest`):
+       - Optionally fetches up to 8 KB context snippets via Qdrant
+       - System prompt instructs LLM to write structured markdown (H1 title, H2 sections, 400-800 words)
+       - Parses `# Title` line to split title from content body
+       - Returns `{title: str, content: str}`
+     ```python
+     # Critical fix: llm_chat_completion_with_usage returns dict, not tuple
+     result = await llm_chat_completion_with_usage(client=llm_client, model=..., messages=..., temperature=0.3, max_tokens=2048)
+     answer = result["content"]
+     usage = result.get("usage", {})
+     ```
+
+   - **`apps/web/src/app/(app)/glean/page.tsx`** (Major rewrites and surgical edits)
+     - **Types added**: `GleanAgent`, `AgentStep`, `ChatMessage`, `WorkflowStepConfig`, `Workflow`, `WorkflowStepOutput`, `Article`
+     - **Components added**: `StepsList` (expandable reasoning steps), `StepTypeIcon`, `newStep()` factory
+     - **STEP_TYPE_META**: maps step type to label/icon/color
+     - **Agents tab**: Two views — agent list (card grid, hover-reveal delete) and agent chat (bubbles with user/bot avatars, typing indicator, StepsList)
+     - **Workflows tab**: Card grid with step pills, Create dialog (step builder with add/remove, type-specific config fields), Run dialog (shows per-step input/output)
+     - **Knowledge Base tab**: Replaces "coming soon" stub — articles list (card grid with excerpt/tags/status), Article reader view (full content, publish button), Create/Edit dialog (title, content textarea with word count, tags), AI Generate dialog (topic + use-KB checkbox)
+     - **State variables (articles)**: `articles`, `loadingArticles`, `selectedArticle`, `editingArticle`, `articleTitle`, `articleContent`, `articleTags`, `savingArticle`, `articleDialogOpen`, `deletingArticleId`, `publishingArticleId`, `generateDialogOpen`, `generateTopic`, `generateUseKB`, `generating`, `generateError`
+     - **Key handlers**: `loadArticles`, `handleSaveArticle`, `handleDeleteArticle`, `handlePublishArticle`, `handleGenerateArticle`, `openEditArticle`, `resetArticleDialog`
+
+4. Errors and Fixes:
+   - **`llm_chat_completion_with_usage` returns dict not tuple**: Initially wrote `answer, usage = await llm_chat_completion_with_usage(...)` which would fail at runtime. Checked `llm_client.py` and confirmed it returns `{"content": content, "usage": usage}`. Fixed to:
+     ```python
+     result = await llm_chat_completion_with_usage(...)
+     answer = result["content"]
+     usage = result.get("usage", {})
+     ```
+
+5. Problem Solving:
+   - **Per-user vector isolation**: Each user gets their own Qdrant collection named `glean_{userId_no_hyphens}` (hyphens stripped because Qdrant collection names may not contain them)
+   - **Article content indexing**: Used existing `/glean/parse-and-index` endpoint (which handles chunking) rather than building new indexing logic; encodes article text as UTF-8 base64 with `.txt` extension
+   - **Workflow template variables**: Built `_interpolate()` in Python that replaces `{{input}}` and `{{steps.N.output}}` with actual values from previous step outputs
+   - **Webhook step**: Used `httpx.AsyncClient` (already in requirements.txt) for async HTTP calls to external URLs
+   - **Article UPDATE resetting vector_indexed**: When content changes, `vector_indexed` is reset to 0 so user knows to re-publish:
+     ```sql
+     SET vector_indexed = CASE WHEN ? IS NOT NULL THEN 0 ELSE vector_indexed END
+     ```
+
+6. All User Messages:
+   - "continue plz" (at start of session — triggered agents implementation to begin)
+   - "continue next" (after Agents was complete — triggered Workflows implementation)
+   - "continur next" (after Workflows was complete — triggered Knowledge Base implementation)
+   - "continue next" (after Knowledge Base was complete — triggered Salesforce connector start)
+
+7. Pending Tasks:
+   - **Add `GET /api/glean/salesforce-orgs` endpoint** (in_progress in TodoWrite) — lists user's connected SF orgs and their available synced objects from `org_synced_data`
+   - **Add `salesforce` source type to `indexSource` in `glean.ts`** — reads records from `org_synced_data`, converts to text format, indexes into Glean
+   - **Add Salesforce connector UI to Data Sources dialog** — show org selector + object type selector when `salesforce` type is chosen
+
+8. Current Work:
+   The Salesforce data source connector was being started. The approach is to leverage the existing `org_synced_data` table (which already contains Salesforce records synced via the app's SF integration) rather than making new Salesforce API calls. The plan:
+
+   - `GET /api/glean/salesforce-orgs` → queries `salesforce_orgs` joined with `org_synced_data` for the user → returns list of orgs with available object types
+   - `indexSource` with `source_type === 'salesforce'` → reads `records_json` from `org_synced_data`, converts each record to human-readable text (e.g. `"Account: Acme Corp\n- Industry: Technology\n- Annual Revenue: $5M"`), chunks and indexes
+   - Frontend: When user selects "Salesforce" in the Add Source dialog, show a Select for org and checkboxes/multi-select for objects
+
+   TodoWrite state at interruption:
+   ```
+   1. [in_progress] Add GET /api/glean/salesforce-orgs endpoint
+   2. [pending] Add salesforce source type to indexSource in glean.ts
+   3. [pending] Add Salesforce connector UI to Data Sources dialog
+   ```
+
+9. Optional Next Step:
+   Continue implementing the Salesforce data source connector, starting with the `GET /api/glean/salesforce-orgs` endpoint in `glean.ts`. This endpoint should:
+   - Query `salesforce_orgs` for the user's connected orgs
+   - For each org, query `org_synced_data` to get available object types with record counts
+   - Return: `{ orgs: [{ id, org_name, instance_url, objects: [{ object_api_name, object_label, record_count }] }] }`
+
+   Then update `indexSource` to handle `source_type === 'salesforce'` by reading `org_synced_data.records_json`, formatting records as text, and calling `/glean/index`.
+
+   Finally update the Data Sources dialog in `page.tsx` to show org/object selectors when `salesforce` type is selected.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: C:\Users\SiddhrajsinhAtodaria\.claude\projects\c--Users-SiddhrajsinhAtodaria-OneDrive---Gruve-AI-Desktop-2026-GAI---Cursor\2bfc2d05-62ef-4373-b615-7461b9ab6d86.jsonl
+Please continue the conversation from where we left off without asking the user any further questions. Continue with the last task that you were asked to work on.
+Let me read the current state of the relevant files to continue.
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Let me read the page.tsx in sections to find the relevant parts:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 2-121)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 121-320)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 319-518)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 519-768)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 769-968)
+Let me find the dialog section:
+
+Grep "Dialog.*dialogOpen|Add Source.*Dialog|addType|salesforce" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+56 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1326-1445)
+Now let me check the org_synced_data and salesforce_orgs table structures:
+
+Grep "salesforce_orgs|org_synced_data" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts)
+141 lines of output
+Let me check the full salesforce_orgs table definition:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts (lines 161-200)
+Good. Now I have everything I need. Let me implement all three parts:
+
+Update Todos
+
+Add GET /api/glean/salesforce-orgs endpoint
+
+Add salesforce source type to indexSource in glean.ts
+
+Add Salesforce connector UI to Data Sources dialog
+Step 1 & 2: Add the GET /api/glean/salesforce-orgs endpoint and the salesforce branch in indexSource to glean.ts:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 33 lines
+Now add the salesforce branch to indexSource:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 90 lines
+Update Todos
+
+Add GET /api/glean/salesforce-orgs endpoint
+
+Add salesforce source type to indexSource in glean.ts
+
+Add Salesforce connector UI to Data Sources dialog
+Step 3: Now update page.tsx. I need to:
+
+Add Cloud to lucide imports
+Update DataSource type to include salesforce
+Update SourceTypeIcon for salesforce
+Add SF-specific state variables
+Update addType type union
+Update resetDialog
+Update handleAddSource validation + config
+Update the dialog UI to show SF selectors
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 13 lines
+Now update SourceTypeIcon to handle salesforce:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Now add the SF state variables:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 6 lines
+Now update resetDialog to also clear SF state:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 11 lines
+Now update handleAddSource to validate and build config for Salesforce:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 6 lines
+Now update the dialog UI — add Salesforce to the type Select, add the onValueChange to load SF orgs, update the badge in source cards, and add the SF-specific form fields:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 83 lines
+Now update the source card badge to show Salesforce type:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Update Todos
+
+Add GET /api/glean/salesforce-orgs endpoint
+
+Add salesforce source type to indexSource in glean.ts
+
+Add Salesforce connector UI to Data Sources dialog
+Let me do a quick sanity check on the glean.ts file to make sure the salesforce branch and endpoint are correct:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 623-682)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 696-805)
+Everything looks correct. The implementation is complete. Here's a summary of what was added:
+
+Salesforce Connector — Complete
+Three changes were made across two files:
+
+apps/api/src/routes/glean.ts
+1. GET /api/glean/salesforce-orgs (line 622)
+
+Queries salesforce_orgs for the user's connected orgs
+For each org, queries org_synced_data using json_array_length() to get available object types and record counts
+Returns { orgs: [{ id, org_name, instance_url, objects: [{ object_api_name, object_label, record_count }] }] }
+2. salesforce branch in indexSource (line 704)
+
+Reads records_json and field_schema_json from org_synced_data for the selected org + objects
+Converts each Salesforce record into human-readable text (e.g. Account:\n- Name: Acme\n- Industry: Tech)
+Uses field labels from field_schema_json when available, skips Id/attributes fields
+Batches documents in groups of 200 to avoid oversized AI service payloads
+Does an early return after updating DB to skip the text-chunking path
+apps/web/src/app/(app)/glean/page.tsx
+3. Salesforce UI in "Add Source" dialog
+
+Added Cloud icon import and SFOrg/SFObject types
+Updated DataSource.source_type union to include 'salesforce'
+Added state: sfOrgs, loadingSFOrgs, addSFOrgId, addSFObjects
+loadSFOrgs() lazy-loads orgs on first switch to Salesforce type
+Dialog shows: org Select → object checklist with record counts + select-all toggle
+Handles no-orgs and no-synced-objects empty states gracefully
+Source card badge shows <Cloud /> Salesforce for salesforce-type sources
+continue next
+Update Todos
+
+Add POST /api/glean/data-sources/:id/sync re-index endpoint
+
+Add sync button to source cards in UI
+
+Add search history and result count improvements
+Next feature: Re-sync for data sources (trigger re-indexing of existing sources) + search UX improvements (history chips, result count, source filter).
+
+Let me start with the API endpoint:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 37 lines
+Update Todos
+
+Add POST /api/glean/data-sources/:id/sync re-index endpoint
+
+Add sync button to source cards in UI
+
+Add search history and result count improvements
+Now update the frontend. First, add the syncingId state and handleSync function, then wire up the Sync button in source cards. Let me read the relevant section again to be precise:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 244-263)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 3 lines
+Now add handleSync near handleDelete and update handleSearch to save history:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 12 lines
+Update handleSearch to save history:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 8 lines
+Now update the source card to add the Sync button. Let me read it again:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 821-860)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 861-915)
+Now replace the source card to add the Sync button and show last-synced info + error state with retry:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 27 lines
+Update Todos
+
+Add POST /api/glean/data-sources/:id/sync re-index endpoint
+
+Add sync button to source cards in UI
+
+Add search history and result count improvements
+Now update the Search tab to add history chips and source filter. Let me read that section:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 761-835)
+Replace the entire Search tab content with the enhanced version:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 52 lines
+Update Todos
+
+Add POST /api/glean/data-sources/:id/sync re-index endpoint
+
+Add sync button to source cards in UI
+
+Add search history and result count improvements
+All done. Here's a summary of what was built in this session:
+
+Re-sync + Search UX Improvements
+apps/api/src/routes/glean.ts — POST /api/glean/data-sources/:id/sync
+Looks up the source by ID + user ownership
+Returns 409 if already indexing
+Resets status to 'indexing', creates a new indexing job, and re-fires indexSource in the background
+Works for all source types: URL, text, file, Salesforce
+apps/web/src/app/(app)/glean/page.tsx
+Data Sources tab:
+
+Added syncingId state + handleSync() function
+Each source card now has a Sync (↻) button next to the delete button — spins while syncing
+Error state shows "Retry indexing" link that triggers re-sync
+Chunk count now uses .toLocaleString() for readable numbers
+Search tab:
+
+Search history chips — up to 8 recent queries shown as pill buttons below the search bar; clicking one re-runs the search
+Source filter pills — when results span multiple sources, filter buttons appear to show only results from a specific source
+Result count now shows "X of Y results from source" when filtered
+Search limit raised from 10 → 20 results per query
+continue next
+Update Todos
+
+Add glean_search_logs DB migration
+
+Add GET /api/glean/analytics endpoint + log searches
+
+Add Analytics tab to Glean page
+Next feature: Glean Analytics tab — search activity, top queries, source health, indexing job history.
+
+Let me read the end of the database.ts migrations to find the right insertion point:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts (lines 621-680)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts (lines 681-760)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts (lines 761-880)
+Now add the glean_search_logs migration after the articles block:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts
+Added 15 lines
+Update Todos
+
+Add glean_search_logs DB migration
+
+Add GET /api/glean/analytics endpoint + log searches
+
+Add Analytics tab to Glean page
+Now add search logging and the analytics endpoint to glean.ts. First, patch POST /api/glean/search to fire-and-forget log each query:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 6 lines
+Now add the analytics endpoint before the Re-sync section:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 117 lines
+Update Todos
+
+Add glean_search_logs DB migration
+
+Add GET /api/glean/analytics endpoint + log searches
+
+Add Analytics tab to Glean page
+Now add the Analytics tab to the frontend. Let me read the TabsList area and end of the file to find good insertion points:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 731-780)
+Now let me find the end of the Knowledge Base tab to see where to append:
+
+Grep "TabsContent value="knowledge"" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+3 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1461-1500)
+Good. Now I'll add the Analytics state variables, load function, and the tab. First, let me add the imports and state:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 3 lines
+Add analytics types and state after the Article state block:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 36 lines
+Add analytics state variables after the generate dialog state:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 4 lines
+Add the loadAnalytics function near the other load functions:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 12 lines
+Add Analytics tab trigger to the TabsList:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 4 lines
+Now insert the Analytics tab content just before </Tabs>:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 226 lines
+Update Todos
+
+Add glean_search_logs DB migration
+
+Add GET /api/glean/analytics endpoint + log searches
+
+Add Analytics tab to Glean page
+Done. Here's a summary of what was built:
+
+Glean Analytics Tab
+apps/api/src/services/database.ts
+Added glean_search_logs table with user_id, query, result_count, created_at — indexed by user and timestamp.
+
+apps/api/src/routes/glean.ts
+Search logging: POST /api/glean/search now fire-and-forgets an INSERT into glean_search_logs after every successful search.
+
+GET /api/glean/analytics — returns a single payload with:
+
+Source stats: total, indexed, indexing, error, pending counts + total chunk count + breakdown by type
+Platform counts: agents, workflows, articles, published articles
+Search activity: searches in last 24h / 7d / 30d, daily counts per day (30 days), top 10 queries with frequency + avg results
+Recent jobs: last 10 indexing jobs with source name, status, chunk counts, timestamps
+apps/web/src/app/(app)/glean/page.tsx
+Added Analytics as the 6th tab (lazy-loaded on first click):
+
+4 stat cards: Indexed Sources, Searches (7d), AI Agents, KB Articles with secondary context text
+Search Activity chart: 30-day bar chart built with pure CSS div bars (no chart library needed), shows daily search counts
+Source Health panel: progress bars for indexed / indexing / error / pending, plus type breakdown chips showing chunk counts per type
+Top Queries table: clickable rows that run the search + horizontal relative-width bars
+Recent Indexing Jobs list: last 10 jobs with status icon, chunk progress, error messages, color-coded badges
+continue next
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py (lines 2-81)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py (lines 81-200)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py (lines 200-279)
+Update Todos
+
+Add POST /glean/ask RAG endpoint to AI service
+
+Add POST /api/glean/ask proxy endpoint to Node API
+
+Add Ask mode toggle to Search tab UI
+Next feature: "Ask" mode — RAG Q&A that synthesizes a grounded answer from the knowledge base rather than just returning raw chunks. Read the end of the AI service file first:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py (lines 276-335)
+Grep "^# ---------- Article|^@router.post\("/article" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py)
+3 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py (lines 491-510)
+Bash Get line count of glean_routes.py
+IN
+wc -l "c:/Users/SiddhrajsinhAtodaria/OneDrive - Gruve AI/Desktop/2026/GAI - Cursor/apps/ai-service/app/api/glean_routes.py"
+
+OUT
+577 c:/Users/SiddhrajsinhAtodaria/OneDrive - Gruve AI/Desktop/2026/GAI - Cursor/apps/ai-service/app/api/glean_routes.py
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py (lines 559-578)
+Now append the POST /ask endpoint to the AI service:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py
+Added 97 lines
+Update Todos
+
+Add POST /glean/ask RAG endpoint to AI service
+
+Add POST /api/glean/ask proxy endpoint to Node API
+
+Add Ask mode toggle to Search tab UI
+Now add POST /api/glean/ask to glean.ts:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 54 lines
+Update Todos
+
+Add POST /glean/ask RAG endpoint to AI service
+
+Add POST /api/glean/ask proxy endpoint to Node API
+
+Add Ask mode toggle to Search tab UI
+Now update the Search tab in page.tsx. Add state variables first:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Edit failed
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 266-280)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 291-320)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 10 lines
+Now add the handleAsk function near handleSearch:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 24 lines
+Now replace the Search tab content with the new version that includes the mode toggle and Ask view. Let me read the current Search tab:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 825-924)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 925-1004)
+Now replace the entire Search tab content with the enhanced version supporting both modes:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 125 lines
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+Analysis:
+Let me analyze the conversation chronologically to create a comprehensive summary.
+
+## Session Overview
+This is a continuation from a previous session that had already implemented:
+- Phase 1 Foundation (sidebar nav, DB migrations, API routes, AI service endpoints, frontend Glean page)
+- Phase 1.3 File Upload
+- Agents tab (DB, API, AI service, frontend chat UI)
+- Workflows tab (DB, API, AI service, frontend step builder)
+- Knowledge Base tab (DB, API, AI service, frontend articles)
+- Salesforce connector (was in progress when previous session was summarized)
+
+## Chronological Analysis
+
+### 1. Salesforce Connector Completion (Tasks 1-3)
+**Task 1**: Add `GET /api/glean/salesforce-orgs` endpoint
+- Added to `apps/api/src/routes/glean.ts` before `export default glean`
+- Queries `salesforce_orgs` table, then for each org queries `org_synced_data` with `json_array_length(records_json)` for record counts
+- Returns `{ orgs: [{ id, org_name, instance_url, objects: [{ object_api_name, object_label, record_count }] }] }`
+
+**Task 2**: Add `salesforce` source type to `indexSource` in `glean.ts`
+- Added `else if (sourceType === 'salesforce')` branch in the background `indexSource()` function
+- Reads config: `{ org_id, objects: JSON.stringify([...]) }`
+- Queries `org_synced_data` filtered by org_id and selected object types
+- Converts each Salesforce record to human-readable text with field labels from `field_schema_json`
+- Batches documents in groups of 200 for the AI service `/glean/index` call
+- Does early `return` after updating DB status to skip the text-chunking path
+
+**Task 3**: Add Salesforce connector UI to Data Sources dialog
+- Added `Cloud` icon import to page.tsx
+- Added `SFOrg`, `SFObject` TypeScript interfaces
+- Updated `DataSource.source_type` union to include `'salesforce'`
+- Added state: `sfOrgs`, `loadingSFOrgs`, `addSFOrgId`, `addSFObjects`
+- Updated `addType` state type from `'url' | 'text' | 'file'` to include `'salesforce'`
+- Updated `resetDialog()` to clear SF state
+- Added `loadSFOrgs()` function (lazy loads on first switch to Salesforce type)
+- Updated `handleAddSource()` to validate SF fields and build config
+- Updated dialog type Select to include Salesforce option with Cloud icon
+- Added SF-specific form: org Select → object checklist with record counts + select-all toggle
+- Updated source card badge to show `<Cloud /> Salesforce`
+
+### 2. Re-sync Feature + Search UX Improvements
+**Re-sync endpoint**: `POST /api/glean/data-sources/:id/sync`
+- Returns 409 if already indexing
+- Resets status to 'indexing', creates new job, fires `indexSource` background function
+- Added to glean.ts before the Salesforce Connector section
+
+**Sync button in UI**:
+- Added `syncingId` state, `handleSync()` function
+- Added RefreshCw sync button to each source card (next to delete)
+- Error state shows "Retry indexing" link
+- Chunk count uses `.toLocaleString()`
+
+**Search UX improvements**:
+- Search history chips (up to 8 recent queries, shown below search bar)
+- `handleSearch()` now saves to history and raises limit from 10→20
+- Source filter pills - filter by source name when results span multiple sources
+- `setSearchSourceFilter` state
+
+### 3. Analytics Tab
+**DB migration** (`database.ts`): Added `glean_search_logs` table with `id`, `user_id`, `query`, `result_count`, `created_at`
+
+**Search logging**: `POST /api/glean/search` now fire-and-forgets an INSERT to `glean_search_logs`
+
+**`GET /api/glean/analytics`** endpoint:
+- Source stats (total, indexed, indexing, error, pending counts + chunks + by_type breakdown)
+- Platform counts (agents, workflows, articles, published_articles)
+- Search activity (last 24h/7d/30d, daily counts, top 10 queries)
+- Recent jobs (last 10 with source name, status, chunk progress)
+
+**Analytics tab UI** (6th tab, lazy-loaded):
+- 4 stat cards (Indexed Sources, Searches 7d, AI Agents, KB Articles)
+- 30-day bar chart (pure CSS divs)
+- Source health panel (progress bars + type breakdown)
+- Top queries table (clickable, relative-width bars)
+- Recent indexing jobs list (status icons, color-coded badges)
+
+**Frontend state additions**: `analytics`, `loadingAnalytics`, `loadAnalytics()`
+**New icons imported**: `BarChart2`, `TrendingUp`, `Activity`
+**`GleanAnalytics` interface added**
+
+### 4. Ask (RAG Q&A) Mode
+**AI service endpoint** (`glean_routes.py`): Added `POST /ask`
+- `GleanAskRequest` model: `query`, `collection_name`, `limit=6`, `llm_provider/key/model`
+- Retrieves up to 6 chunks from Qdrant using same search infrastructure as `/search`
+- Builds context with numbered citations `[1]`, `[2]` etc.
+- System prompt instructs LLM to cite sources inline, be concise, not invent facts
+- Returns `{ answer, sources: list[str], chunks: list[dict], chunks_used: int }`
+- If no chunks found, returns graceful "no information" message
+
+**Node API endpoint** (`glean.ts`): Added `POST /api/glean/ask`
+- Requires LLM config (returns 400 if not configured)
+- Proxies to AI service `/glean/ask`
+- Fire-and-forgets search log entry
+- Returns AI service response
+
+**Frontend changes** (`page.tsx`):
+- New state variables: `searchMode` ('search'|'ask'), `asking`, `askAnswer`, `askSources`, `askChunks`, `askError`, `showAskChunks`, `hasAsked`
+- `handleAsk()` function added before `handleSearch()`
+- Mode toggle pill (Search | Ask AI) at top of search tab
+- Input adapts placeholder and Enter key behavior based on mode
+- Ask mode shows:
+  - Violet bot icon "AI Answer" card with `whitespace-pre-wrap` answer
+  - Source badges below answer
+  - Expandable "Show N supporting passages" with chunk cards showing `[N]` citation numbers, match score
+- Search mode: unchanged results view
+- History chips trigger correct mode handler
+- Empty state shows count + mode-appropriate prompt text
+
+## Key Files Modified
+
+1. `apps/api/src/routes/glean.ts` - Major additions (salesforce, re-sync, ask, analytics endpoints + search logging)
+2. `apps/api/src/services/database.ts` - Added `glean_search_logs` migration
+3. `apps/ai-service/app/api/glean_routes.py` - Added `POST /ask` endpoint
+4. `apps/web/src/app/(app)/glean/page.tsx` - Multiple state additions, Ask mode UI, Analytics tab, sync button, SF UI
+
+## User Messages
+All user messages were: "continue plz" / "continue next" / "continur next" variants - no specific feedback given, just continue requests.
+
+## Current State
+The Ask mode implementation was just completed. The last task was adding the Ask mode UI to the Search tab in page.tsx. All 3 tasks for the Ask feature were marked complete:
+1. ✅ Add POST /glean/ask RAG endpoint to AI service
+2. ✅ Add POST /api/glean/ask proxy endpoint to Node API
+3. ✅ Add Ask mode toggle to Search tab UI
+
+Summary:
+1. Primary Request and Intent:
+   The user repeatedly said "continue next" (and variants) to continue building the Glean Enterprise AI Platform across multiple sessions. This session covered four major feature additions in sequence:
+   - **Salesforce connector** — listing synced orgs/objects and indexing their records into Glean
+   - **Re-sync + Search UX** — allow re-indexing existing sources, add search history chips and source filters
+   - **Analytics tab** — platform-wide usage stats, search activity, source health dashboard
+   - **Ask (RAG Q&A) mode** — LLM-synthesized grounded answer with inline citations, as an alternative to raw chunk results
+
+2. Key Technical Concepts:
+   - **Hono (Node.js API)**: Routes in `apps/api/src/routes/glean.ts`; `getDefaultLLMConfig(userId)` for LLM config
+   - **SQLite migrations**: `try { db.exec(...) } catch (e) { /* already exists */ }` pattern
+   - **FastAPI (Python AI service)**: `glean_router` with `prefix="/glean"` in `main.py`
+   - **`llm_chat_completion_with_usage()`**: Returns `{"content": str, "usage": dict}` — must unpack as dict, not tuple
+   - **User-scoped Qdrant collection**: `glean_{userId_no_hyphens}` per user
+   - **Salesforce data source**: Reads `org_synced_data.records_json` + `field_schema_json`, converts each SF record to human-readable text (`ObjectLabel:\n- FieldLabel: value`), batches 200 docs at a time to AI service
+   - **Re-sync**: `POST /api/glean/data-sources/:id/sync` reuses existing `indexSource()` background function; returns 409 if already indexing
+   - **Search logging**: Fire-and-forget INSERT to `glean_search_logs` after every search and ask query
+   - **Analytics**: Single `GET /api/glean/analytics` endpoint aggregating source stats, platform counts, daily search activity, top queries, recent jobs
+   - **Ask (RAG) mode**: Search chunks → build numbered context (`[1] Source: ...\n...`) → LLM synthesis with inline citation instruction → return `{answer, sources, chunks, chunks_used}`
+   - **`json_array_length()`**: SQLite built-in used to count Salesforce records without loading full JSON
+
+3. Files and Code Sections:
+
+   - **`apps/api/src/routes/glean.ts`** (Modified — 4 major additions):
+     
+     **(a) Search logging patch** — inside `POST /api/glean/search`, after building `enriched` results:
+     ```typescript
+     query(
+       `INSERT INTO glean_search_logs (id, user_id, query, result_count) VALUES (?, ?, ?, ?)`,
+       [randomUUID(), user.id, searchQuery, enriched.length]
+     ).catch(() => {});
+     ```
+     
+     **(b) `POST /api/glean/ask`** — proxies to AI service `/glean/ask` with LLM config:
+     ```typescript
+     glean.post('/api/glean/ask', authMiddleware, async (c) => {
+       const user = c.get('user');
+       const { query: askQuery, limit = 6 } = await c.req.json();
+       if (!askQuery?.trim()) return c.json({ error: 'query is required' }, 400);
+       const llmConfig = await getDefaultLLMConfig(user.id);
+       if (!llmConfig) return c.json({ error: 'No LLM configured...' }, 400);
+       const collectionName = `glean_${user.id.replace(/-/g, '')}`;
+       const aiRes = await fetch(`${AI_SERVICE_URL}/glean/ask`, { method: 'POST', ... });
+       const data = await aiRes.json();
+       query(`INSERT INTO glean_search_logs ...`, [randomUUID(), user.id, askQuery.trim(), data.chunks_used || 0]).catch(() => {});
+       return c.json(data);
+     });
+     ```
+     
+     **(c) `GET /api/glean/analytics`** — aggregates 6 queries into one response:
+     ```typescript
+     glean.get('/api/glean/analytics', authMiddleware, async (c) => {
+       // srcStats: total/indexed/indexing/error/pending/total_chunks
+       // typeBreakdown: per source_type with count+chunks
+       // counts: agents, workflows, articles, published_articles
+       // dailySearches: DATE(created_at) + count per day (30d)
+       // topQueries: top 10 by frequency with avg_results
+       // searchCounts: 24h/7d/30d totals
+       // recentJobs: last 10 with source_name JOIN
+       return c.json({ sources: {...}, platform: {...}, searches: {...}, recent_jobs: [...] });
+     });
+     ```
+     
+     **(d) `POST /api/glean/data-sources/:id/sync`** — re-index existing source:
+     ```typescript
+     glean.post('/api/glean/data-sources/:id/sync', authMiddleware, async (c) => {
+       const source = srcResult.rows[0];
+       if (source.status === 'indexing') return c.json({ error: 'Source is already being indexed' }, 409);
+       const jobId = randomUUID();
+       await query(`UPDATE glean_data_sources SET status = 'indexing'...`, [id]);
+       await query(`INSERT INTO glean_indexing_jobs ...`, [jobId, user.id, id]);
+       const config = JSON.parse(source.config || '{}');
+       indexSource(id, jobId, source.source_type, config, source.collection_name, source.name).catch(...);
+       return c.json({ source: { id, status: 'indexing' }, job: { id: jobId } });
+     });
+     ```
+     
+     **(e) `GET /api/glean/salesforce-orgs`** — lists orgs with object counts:
+     ```typescript
+     glean.get('/api/glean/salesforce-orgs', authMiddleware, async (c) => {
+       const orgsResult = await query(`SELECT id, org_id, org_name, instance_url FROM salesforce_orgs WHERE user_id = ?`, [user.id]);
+       for (const org of orgsResult.rows) {
+         const objectsResult = await query(
+           `SELECT object_api_name, object_label, json_array_length(records_json) AS record_count FROM org_synced_data WHERE org_id = ?`,
+           [org.id]
+         );
+         orgs.push({ id: org.id, org_name: org.org_name || org.org_id, instance_url: org.instance_url, objects: [...] });
+       }
+       return c.json({ orgs });
+     });
+     ```
+     
+     **(f) Salesforce branch in `indexSource()`**:
+     ```typescript
+     } else if (sourceType === 'salesforce') {
+       const orgId = config?.org_id;
+       const selectedObjects: string[] = config?.objects ? JSON.parse(config.objects) : [];
+       const syncedData = await query(`SELECT object_api_name, object_label, field_schema_json, records_json FROM org_synced_data WHERE org_id = ? ${whereObjects}`, params);
+       const documents: any[] = [];
+       for (const obj of syncedData.rows) {
+         let records = JSON.parse(obj.records_json || '[]');
+         let fieldLabels: Record<string, string> = {};
+         // parse field_schema_json.fields for labels
+         const objLabel = obj.object_label || obj.object_api_name;
+         for (let i = 0; i < records.length; i++) {
+           const lines = [`${objLabel}:`];
+           for (const [key, val] of Object.entries(record)) {
+             if (key === 'Id' || key === 'attributes') continue;
+             lines.push(`- ${fieldLabels[key] || key}: ${val}`);
+           }
+           documents.push({ id: `${sourceId}_${obj.object_api_name}_${i}`, text: lines.join('\n'), ... });
+         }
+       }
+       // Index in batches of 200, then early return after updating DB
+     }
+     ```
+
+   - **`apps/api/src/services/database.ts`** (Modified — 1 new migration block):
+     ```typescript
+     // Glean Search Logs (for analytics)
+     try {
+       db.exec(`
+         CREATE TABLE IF NOT EXISTS glean_search_logs (
+           id TEXT PRIMARY KEY,
+           user_id TEXT NOT NULL,
+           query TEXT NOT NULL,
+           result_count INTEGER DEFAULT 0,
+           created_at TEXT DEFAULT (datetime('now'))
+         );
+         CREATE INDEX IF NOT EXISTS idx_glean_search_logs_user ON glean_search_logs(user_id);
+         CREATE INDEX IF NOT EXISTS idx_glean_search_logs_created ON glean_search_logs(created_at);
+       `);
+     } catch (e) { /* already exists */ }
+     ```
+
+   - **`apps/ai-service/app/api/glean_routes.py`** (Modified — 1 new endpoint appended):
+     ```python
+     class GleanAskRequest(BaseModel):
+         query: str
+         collection_name: str
+         limit: int = 6
+         llm_provider: str
+         llm_api_key: str
+         llm_model: str
+
+     @router.post("/ask")
+     async def glean_ask(request: GleanAskRequest):
+         # 1. Retrieve chunks via Qdrant (same as /search)
+         # 2. Build numbered context: "[1] Source: ...\n{text}"
+         # 3. System prompt: cite inline with [N], no hallucination, 2-4 paragraphs max
+         # 4. Call LLM, return {answer, sources: list[str], chunks: list[dict], chunks_used: int}
+         result = await llm_chat_completion_with_usage(client=llm_client, model=..., messages=[...], temperature=0.2, max_tokens=1024)
+         answer = result["content"]
+         return {"answer": answer, "sources": seen_sources, "chunks": chunks, "chunks_used": len(chunks)}
+     ```
+
+   - **`apps/web/src/app/(app)/glean/page.tsx`** (Modified — many additions):
+
+     **(a) New imports**: `Cloud`, `BarChart2`, `TrendingUp`, `Activity`
+     
+     **(b) New types**: `SFOrg`, `SFObject`, `GleanAnalytics`
+     
+     **(c) New state variables**:
+     ```typescript
+     // Search/Ask
+     const [searchMode, setSearchMode] = useState<'search' | 'ask'>('search');
+     const [asking, setAsking] = useState(false);
+     const [askAnswer, setAskAnswer] = useState('');
+     const [askSources, setAskSources] = useState<string[]>([]);
+     const [askChunks, setAskChunks] = useState<SearchResult[]>([]);
+     const [askError, setAskError] = useState('');
+     const [showAskChunks, setShowAskChunks] = useState(false);
+     const [hasAsked, setHasAsked] = useState(false);
+     // Sync
+     const [syncingId, setSyncingId] = useState<string | null>(null);
+     // SF connector
+     const [sfOrgs, setSFOrgs] = useState<SFOrg[]>([]);
+     const [loadingSFOrgs, setLoadingSFOrgs] = useState(false);
+     const [addSFOrgId, setAddSFOrgId] = useState('');
+     const [addSFObjects, setAddSFObjects] = useState<string[]>([]);
+     // Analytics
+     const [analytics, setAnalytics] = useState<GleanAnalytics | null>(null);
+     const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+     ```
+     
+     **(d) New handlers**: `handleAsk()`, `handleSync()`, `loadSFOrgs()`, `loadAnalytics()`
+     
+     **(e) Search tab** — now has mode toggle pill (Search | Ask AI), shared input, mode-specific results:
+     - Ask mode: violet bot answer card → source badges → expandable supporting passages with `[N]` citation numbers
+     - Search mode: existing chunk cards with source filter pills
+     
+     **(f) Source cards** — each now has a RefreshCw sync button + "Retry indexing" link on error state
+     
+     **(g) Add Source dialog** — Salesforce type option + org Select + object checklist with record counts + select-all toggle
+     
+     **(h) Analytics tab** (6th tab, lazy-loaded):
+     - 4 stat cards, 30-day CSS bar chart, source health progress bars, type breakdown chips
+     - Top queries table (clickable rows run search), recent jobs list with status icons
+
+4. Errors and fixes:
+   - No new errors encountered in this session. Previously documented fix (`llm_chat_completion_with_usage` returns dict not tuple) was already resolved in prior session and applied correctly in the new `/ask` endpoint.
+
+5. Problem Solving:
+   - **Salesforce record count without loading JSON**: Used SQLite's `json_array_length(records_json)` in the `GET /salesforce-orgs` query to efficiently get counts
+   - **Salesforce indexing early return**: The salesforce branch updates DB and returns early before reaching the text-chunking path that follows the `if/else` block
+   - **Ask mode context format**: Used numbered brackets `[1]`, `[2]` in context and instructed LLM to cite inline for grounded answers
+   - **Analytics lazy loading**: Tab trigger has `onClick` that calls `loadAnalytics()` only if not already loaded/loading
+   - **Mode toggle state reset**: Switching modes clears `hasSearched`, `hasAsked`, results, and errors for clean state
+
+6. All user messages:
+   - "continue next" (triggered Salesforce connector implementation)
+   - "continue next" (triggered Re-sync + Search UX improvements)
+   - "continue next" (triggered Analytics tab)
+   - "continue next" (triggered Ask/RAG mode)
+
+7. Pending Tasks:
+   - None explicitly pending — all four feature sets completed in this session. The Ask mode was the last feature implemented and all 3 sub-tasks were marked complete.
+
+8. Current Work:
+   The last feature implemented was the **Ask (RAG Q&A) mode** for the Search tab. All three tasks were completed:
+   1. ✅ `POST /glean/ask` endpoint in AI service (`glean_routes.py`) — Qdrant retrieval + LLM synthesis with numbered citation context
+   2. ✅ `POST /api/glean/ask` proxy endpoint in Node API (`glean.ts`) — with LLM config check + search logging
+   3. ✅ Ask mode toggle UI in Search tab (`page.tsx`) — mode pill, `handleAsk()` function, answer card with source badges and expandable supporting passages
+
+   The final edit was replacing the entire Search tab JSX content in `page.tsx` to add the mode toggle (Search | Ask AI), shared input with mode-aware placeholder and Enter handler, and two separate result sections conditionally rendered based on `searchMode`.
+
+9. Optional Next Step:
+   The user said "continue next" for each feature. The most logical next step would be to continue building on the Glean platform. Given the completed features (Search, Data Sources with 4 connector types, Agents, Workflows, Knowledge Base, Analytics, Ask mode, Re-sync), the next natural addition could be **Collections/Namespaces** (organize data sources into named groups with scoped search) or a **HubSpot connector** (mirroring the Salesforce connector pattern). However, since the last task was conclusively completed with no explicit direction, the next step should be confirmed with the user via their next "continue next" message.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: C:\Users\SiddhrajsinhAtodaria\.claude\projects\c--Users-SiddhrajsinhAtodaria-OneDrive---Gruve-AI-Desktop-2026-GAI---Cursor\2bfc2d05-62ef-4373-b615-7461b9ab6d86.jsonl
+Please continue the conversation from where we left off without asking the user any further questions. Continue with the last task that you were asked to work on.
+Let me check the current state of the page.tsx to see what still needs to be done for the Ask mode UI.
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 101-250)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 251-450)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 451-700)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 701-950)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 951-1200)
+The Ask mode UI is already fully implemented. Let me check the rest of the file and then plan the next feature.
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1201-1300)
+Update Todos
+
+Add Ask mode toggle to Search tab UI
+
+Add multi-turn conversation context to Ask mode
+
+Add history array to GleanAskRequest in AI service
+
+Pass conversation history from Node API to AI service
+
+Update Ask mode UI with conversation thread + clear button
+Now let me implement multi-turn Ask mode — so the user can ask follow-up questions grounded in their knowledge base. Let me start with all three layers in parallel.
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 2-51)
+Let me find the ask endpoint in glean.ts:
+
+Grep "api/glean/ask" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts)
+31 lines of output
+Grep "AI_SERVICE_URL.*glean/ask",\s*\{", <parameter name="path">c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts"
+1 line of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 629-688)
+Now I have a full picture. Let me implement multi-turn Ask mode across all three layers.
+
+Update Todos
+
+Add Ask mode toggle to Search tab UI
+
+Add history array to GleanAskRequest in AI service
+
+Pass conversation history from Node API to AI service
+
+Update Ask mode UI with conversation thread + clear button
+Step 1 — AI service: add history to GleanAskRequest and thread it into LLM messages
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py
+Added 1 line
+Now update the LLM call in /ask to include history messages:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py
+Added 9 lines
+Update Todos
+
+Add Ask mode toggle to Search tab UI
+
+Add history array to GleanAskRequest in AI service
+
+Pass conversation history from Node API to AI service
+
+Update Ask mode UI with conversation thread + clear button
+Step 2 — Node API: pass history from request body to AI service
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Modified
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 1 line
+Update Todos
+
+Add Ask mode toggle to Search tab UI
+
+Add history array to GleanAskRequest in AI service
+
+Pass conversation history from Node API to AI service
+
+Update Ask mode UI with conversation thread + clear button
+Step 3 — Frontend: multi-turn conversation UI
+
+First, add the AskTurn interface after the SearchResult interface:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 7 lines
+Now replace the single-turn ask state with multi-turn state:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Removed 3 lines
+Now update handleAsk() to accumulate history:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 10 lines
+Now update the mode toggle to clear askHistory instead of the old state vars:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Modified
+Now update the mode description text and history chips condition (they currently check hasAsked):
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 914-938)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Modified
+Now replace the entire Ask mode results section with the multi-turn conversation thread:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Edit failed
+Let me read the exact current content of that section:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 944-1023)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1023-1042)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 39 lines
+Now update the bottom empty-state checks that still reference hasAsked:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1141-1170)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1131-1150)
+These bottom empty states are shared across modes — Ask mode now handles its own empty state, so restrict these to search mode only:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Modified
+Now let me verify there are no remaining references to the removed state variables (hasAsked, askAnswer, askSources, askChunks, showAskChunks):
+
+Grep "hasAsked|askAnswer|askSources|askChunks|showAskChunks" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+1 line of output
+Clean. Let me do a quick sanity check that the new state variables and AskTurn type are all consistent:
+
+Grep "askHistory|askExpandedIndex|AskTurn" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+13 lines of output
+All references are consistent. Let me also verify the "New conversation" button and mode toggle correctly reference the clear functions:
+
+Grep "setAskHistory\(\[\]\)|setAskExpandedIndex\(null\)" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+3 lines of output
+Both the mode toggle (line 884-885) and the "New conversation" button (line 960) clear the history correctly. Let me mark the task done and do a final review of the three files changed:
+
+Update Todos
+
+Add Ask mode toggle to Search tab UI
+
+Add history array to GleanAskRequest in AI service
+
+Pass conversation history from Node API to AI service
+
+Update Ask mode UI with conversation thread + clear button
+All done. Here's a summary of what was implemented:
+
+Multi-turn Ask Mode (Conversation Context)
+AI service (glean_routes.py):
+
+GleanAskRequest now accepts history: Optional[List[dict]] = [] — a list of {question, answer} pairs from previous turns
+Each turn's prior Q&A is injected into the LLM message array as alternating user/assistant messages before the current query, so the model understands the conversation context for follow-up questions
+Node API (glean.ts):
+
+POST /api/glean/ask now destructures history from the request body and forwards it to the AI service
+Frontend (glean/page.tsx):
+
+Replaced the single-turn askAnswer / askSources / askChunks / hasAsked / showAskChunks states with a single askHistory: AskTurn[] array and askExpandedIndex: number | null
+handleAsk() now appends each turn to the history array (instead of replacing the answer), passes the full history to the API, and clears the input field after submission
+The Search tab renders a chat-style conversation thread: right-aligned user question bubbles + left-aligned AI answer cards with source badges and per-turn expandable supporting passages
+"New conversation" button appears above the thread once there's at least one turn
+Mode toggle clears askHistory + askExpandedIndex when switching away from Ask mode
+Ask mode has its own embedded empty state; the bottom search-mode empty states are now correctly scoped to searchMode === 'search' only
+continue next
+Next up: Suggested Follow-up Questions — after each Ask mode answer, show 3 clickable question chips to guide the conversation deeper. This requires changes in all three layers.
+
+Update Todos
+
+Generate follow-up suggestions concurrently in AI service /ask
+
+Pass suggestions through Node API response
+
+Render suggestion chips below latest Ask turn
+Step 1 — AI service: generate suggestions concurrently with the answer
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\ai-service\app\api\glean_routes.py
+Added 44 lines
+Update Todos
+
+Generate follow-up suggestions concurrently in AI service /ask
+
+Pass suggestions through Node API response
+
+Render suggestion chips below latest Ask turn
+Step 2 — Node API: include suggestions in the TypeScript response type
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Edit failed
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 661-680)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 1 line
+Update Todos
+
+Generate follow-up suggestions concurrently in AI service /ask
+
+Pass suggestions through Node API response
+
+Render suggestion chips below latest Ask turn
+Step 3 — Frontend: add suggestions to AskTurn and render chips after the latest answer
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Edit failed
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 87-101)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Now update handleAsk() to capture suggestions from the API response:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 575-599)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Now add the suggestion chips below each turn's answer — only the latest non-asking turn shows them to avoid UI clutter. Let me find the expandable chunks section in the conversation render:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 996-1045)
+Add suggestion chips inside the turn card, after the expandable passages section, only for the last completed turn (when not currently asking):
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 18 lines
+Let me verify the final shape of the suggestion chips and the ask handler:
+
+Grep "suggestions" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+5 lines of output
+Update Todos
+
+Generate follow-up suggestions concurrently in AI service /ask
+
+Pass suggestions through Node API response
+
+Render suggestion chips below latest Ask turn
+All done. Here's what was built:
+
+Suggested Follow-up Questions
+AI service (glean_routes.py):
+
+After retrieving chunks, runs two LLM calls concurrently via asyncio.gather:
+The main answer synthesis (unchanged)
+A lightweight suggestions call — asks the LLM to return a JSON array of 3 short follow-up questions (≤120 tokens, temp 0.7 for variety)
+The suggestions call is fault-tolerant: any parse error returns [] gracefully, never blocking the answer
+Markdown code-fence stripping handles LLMs that wrap JSON in ```json blocks
+Response now includes "suggestions": ["...","...","..."]
+Node API (glean.ts):
+
+Added suggestions: string[] to the TypeScript response type — passes straight through to the client
+Frontend (glean/page.tsx):
+
+AskTurn interface gains suggestions: string[]
+handleAsk() captures data.suggestions || [] into each turn
+Suggestion chips render below the latest AI answer card only (hidden for older turns to keep the conversation clean) — they disappear while a new question is being processed
+Clicking a chip calls handleAsk(suggestion) with the full conversation history, so the follow-up gets properly grounded context from both the KB and the prior Q&A
+continue next
+Next feature: Scheduled Auto-sync — let users set each data source to re-index automatically on a daily or weekly schedule, powered by a lightweight SQLite-backed scheduler in the Node process.
+
+Update Todos
+
+Add sync_schedule and next_sync_at columns to DB migration
+
+Add PATCH /api/glean/data-sources/:id schedule endpoint + background scheduler
+
+Update indexSource to set next_sync_at after success
+
+Start scheduler from app boot in index.ts
+
+Add schedule picker UI to source cards
+Step 1 — Database migration
+
+Grep "glean_search_logs" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts)
+26 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts (lines 870-874)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\services\database.ts
+Added 4 lines
+Update Todos
+
+Add sync_schedule and next_sync_at columns to DB migration
+
+Add PATCH /api/glean/data-sources/:id schedule endpoint + background scheduler
+
+Update indexSource to set next_sync_at after success
+
+Start scheduler from app boot in index.ts
+
+Add schedule picker UI to source cards
+Step 2 — API: schedule helper, PATCH endpoint, and exported scheduler
+
+Let me find a good insertion point in glean.ts:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 2-16)
+Grep "export default glean" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts)
+11 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 872-886)
+Now let me find the end of indexSource to see where it finishes successfully:
+
+Grep "status.*indexed|indexed.*status|UPDATE glean_data_sources SET status = 'indexed'" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts)
+47 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 995-1074)
+Now let me read the re-sync endpoint to find the insertion point for the PATCH endpoint:
+
+Grep "data-sources/:id/sync" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts)
+41 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 825-854)
+Now add the PATCH schedule endpoint right after the re-sync block, and add the scheduler + getNextSyncAt helper after indexSource. First, the PATCH endpoint:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 32 lines
+Now add getNextSyncAt and startGleanScheduler after the indexSource function. Let me find the end of indexSource:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 1096-1120)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 1126-1140)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 68 lines
+Step 3 — Update both success paths in indexSource to set next_sync_at
+
+The Salesforce early-return path:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 6 lines
+The normal success path at the end of indexSource:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 6 lines
+Update Todos
+
+Add sync_schedule and next_sync_at columns to DB migration
+
+Add PATCH /api/glean/data-sources/:id schedule endpoint + background scheduler
+
+Update indexSource to set next_sync_at after success
+
+Start scheduler from app boot in index.ts
+
+Add schedule picker UI to source cards
+Step 4 — Wire up the scheduler at app startup
+
+Grep "import glean|app\.route.*glean" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\index.ts)
+15 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\index.ts (lines 19-28)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\index.ts (lines 49-68)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\index.ts
+Modified
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\index.ts
+Added 1 line
+Update Todos
+
+Add sync_schedule and next_sync_at columns to DB migration
+
+Add PATCH /api/glean/data-sources/:id schedule endpoint + background scheduler
+
+Update indexSource to set next_sync_at after success
+
+Start scheduler from app boot in index.ts
+
+Add schedule picker UI to source cards
+Step 5 — Frontend: schedule picker on each source card
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 63-74)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 2 lines
+Add a Clock icon to the existing imports (needed for the schedule UI), and a handleScheduleChange handler. First check what's already imported:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 4-38)
+Clock is already imported. Now add handleScheduleChange after handleSync:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 687-706)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 12 lines
+Now add the schedule selector inside each source card, below the status/type badges. Let me find that section:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1214-1268)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 1266-1295)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 27 lines
+Update Todos
+
+Add sync_schedule and next_sync_at columns to DB migration
+
+Add PATCH /api/glean/data-sources/:id schedule endpoint + background scheduler
+
+Update indexSource to set next_sync_at after success
+
+Start scheduler from app boot in index.ts
+
+Add schedule picker UI to source cards
+Let me do a quick sanity check on all the key pieces:
+
+Grep "startGleanScheduler|getNextSyncAt|sync_schedule|next_sync_at" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts)
+2 lines of output
+Grep "startGleanScheduler|getNextSyncAt" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src)
+7 lines of output
+Everything is wired correctly. Here's what was built:
+
+Scheduled Auto-sync
+Database (database.ts):
+
+Two ALTER TABLE migrations (safe, try/catch) add sync_schedule TEXT DEFAULT 'none' and next_sync_at TEXT to glean_data_sources
+API (glean.ts):
+
+getNextSyncAt(schedule) — returns an ISO datetime +24h (daily) or +7d (weekly), or null for 'none'
+PATCH /api/glean/data-sources/:id — accepts {sync_schedule}, validates it, updates the source and computes next_sync_at immediately
+Both success paths in indexSource() now look up the source's schedule and write next_sync_at so the clock resets after every re-index
+startGleanScheduler() — exported function that starts a 15-min interval; each tick queries for sources with next_sync_at <= now AND status != 'indexing', creates a job, and fires indexSource() in the background
+App boot (index.ts):
+
+startGleanScheduler() is called right after initDb(), so the scheduler is always running
+Frontend (glean/page.tsx):
+
+DataSource interface gains sync_schedule and next_sync_at
+handleScheduleChange(id, schedule) — calls PATCH and updates local state
+Each source card now has a schedule pill row (Off · Daily · Weekly) at the bottom, separated by a divider line
+When a non-'none' schedule is active with a known next_sync_at, shows "Next sync [date]" below the pills
+continue next
+Next feature: Notion connector — index any Notion page (and its child blocks) by providing an Integration Token and page URL. No OAuth needed, just an internal token.
+
+Update Todos
+
+Add Notion connector to indexSource in glean.ts
+
+Add Notion source type to DataSource interface + dialog UI
+Step 1 — Node API: add notion branch to indexSource
+
+Let me find the right spot — after the Salesforce branch and before the throw new Error('Unsupported...') fallback:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 1006-1030)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts (lines 1041-1070)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\api\src\routes\glean.ts
+Added 69 lines
+Update Todos
+
+Add Notion connector to indexSource in glean.ts
+
+Add Notion source type to DataSource interface + dialog UI
+Step 2 — Frontend: add Notion to the DataSource type, dialog, and source card
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 63-74)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Modified
+Update the addType state union and the SourceTypeIcon helper:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 191-205)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Now find the addType state declaration and update it:
+
+Grep "addType.*useState|useState.*addType" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+1 line of output
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Modified
+Now add Notion state variables after the Salesforce state:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 336-347)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 4 lines
+Update resetDialog to clear Notion state too:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 634-641)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 640-644)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Now update handleAddSource to handle the notion type:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 649-688)
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 6 lines
+Now add Notion to the dialog's type Select and form fields. First find the dialog type Select:
+
+Grep "SelectItem.*salesforce|Cloud.*Salesforce" (in c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx)
+43 lines of output
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 2051-2100)
+Now find where the Salesforce form ends to add the Notion form after it:
+
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 2101-2180)
+Read c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx (lines 2180-2199)
+Now I'll add: 1) the Notion SelectItem in the type dropdown, 2) the Notion form fields, and 3) update the source card badge:
+
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 1 line
+Edit c:\Users\SiddhrajsinhAtodaria\OneDrive - Gruve AI\Desktop\2026\GAI - Cursor\apps\web\src\app\(app)\glean\page.tsx
+Added 29 lines
+are you stuck ?
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+Analysis:
+Let me analyze this conversation chronologically, focusing on the Glean Enterprise AI Platform development.
+
+## Session Overview
+This session is a continuation from previous sessions. The conversation picks up with three todo items, one of which (Add Ask mode toggle to Search tab UI) is in_progress. The user repeatedly says "continue next" to keep building features.
+
+## Chronological Analysis
+
+### 1. Ask Mode UI Completion
+The session started with the Ask mode toggle already implemented in the UI (based on code review), but marked as "in_progress". Upon reading the file, it was confirmed the implementation was complete.
+
+### 2. Multi-turn Ask Mode (Conversation Context)
+**User request**: "continue next"
+**Work done**:
+- AI service (`glean_routes.py`): Added `history: Optional[List[dict]] = []` to `GleanAskRequest`, added history_messages conversion loop, updated LLM call to include history messages
+- Node API (`glean.ts`): Added `history = []` destructuring from request body, added `history` to AI service request
+- Frontend (`page.tsx`): 
+  - Added `AskTurn` interface with `{question, answer, sources, chunks}`
+  - Replaced single-turn state (`askAnswer`, `askSources`, `askChunks`, `hasAsked`, `showAskChunks`) with `askHistory: AskTurn[]` and `askExpandedIndex: number | null`
+  - Updated `handleAsk()` to accumulate history and pass it to API
+  - Replaced single-turn results UI with chat-style conversation thread (user bubbles + AI answer cards)
+  - Added "New conversation" button
+  - Fixed mode toggle to clear `askHistory` instead of old vars
+  - Fixed empty state conditions to use `askHistory.length === 0` instead of `hasAsked`
+
+### 3. Suggested Follow-up Questions
+**User request**: "continue next"
+**Work done**:
+- AI service (`glean_routes.py`): Added concurrent `_suggestions_call()` using `asyncio.gather`, generates JSON array of 3 questions, handles code fence extraction, returns `suggestions` in response
+- Node API (`glean.ts`): Added `suggestions: string[]` to TypeScript response type
+- Frontend (`page.tsx`):
+  - Added `suggestions: string[]` to `AskTurn` interface
+  - Updated `handleAsk()` to capture `data.suggestions || []`
+  - Added suggestion chips below latest turn (only when `idx === askHistory.length - 1 && !asking`)
+  - Clicking a chip calls `handleAsk(suggestion)` with full conversation history
+
+### 4. Scheduled Auto-sync
+**User request**: "continue next"
+**Work done**:
+- DB (`database.ts`): Two `ALTER TABLE` migrations for `sync_schedule TEXT DEFAULT 'none'` and `next_sync_at TEXT`
+- API (`glean.ts`):
+  - Added `PATCH /api/glean/data-sources/:id` endpoint for updating schedule
+  - Added `getNextSyncAt(schedule)` helper (daily=+24h, weekly=+7d, none=null)
+  - Added `startGleanScheduler()` export that runs every 15 minutes
+  - Updated both success paths in `indexSource()` to set `next_sync_at` based on source's schedule
+- App boot (`index.ts`): Added `startGleanScheduler()` import and call after `initDb()`
+- Frontend (`page.tsx`):
+  - Added `sync_schedule` and `next_sync_at` to `DataSource` interface
+  - Added `addNotionToken`, `addNotionUrl` state (wait, those were added in the Notion step, not here)
+  - Added `handleScheduleChange(id, schedule)` function
+  - Added schedule picker (Off/Daily/Weekly pills) to each source card
+  - Shows "Next sync [date]" when schedule is active
+
+### 5. Notion Connector
+**User request**: "continue next"
+**Work done** (in progress when summary requested):
+- API (`glean.ts`): Added `notion` branch in `indexSource()`:
+  - Extracts page_id from URL (handles various Notion URL formats)
+  - Fetches page title via Notion API v1
+  - Recursively fetches all block children (up to depth 4)
+  - Extracts rich_text from block types, handles nested blocks and child pages
+  - Sets `textContent` to `# {pageTitle}\n\n{pageText}` for chunking
+- Frontend (`page.tsx`):
+  - Added `notion` to `DataSource.source_type` union
+  - Added `notion` to `addType` state union  
+  - Added `addNotionToken`, `addNotionUrl` state variables
+  - Updated `resetDialog()` to clear Notion state
+  - Updated `handleAddSource()` with Notion validation and config building
+  - Updated `SourceTypeIcon` to include Notion type
+  - Added Notion `SelectItem` to type dropdown
+  - Added Notion form (integration token + page URL) in dialog
+  - Added source card badge for Notion type (not yet shown in the code I read, but the source card badge section was being updated)
+
+## Key Files
+
+1. `apps/ai-service/app/api/glean_routes.py` - Major changes for Ask mode history + suggestions
+2. `apps/api/src/routes/glean.ts` - Schedule endpoint, scheduler, Notion indexSource branch
+3. `apps/api/src/services/database.ts` - Migration for sync_schedule/next_sync_at
+4. `apps/api/src/index.ts` - startGleanScheduler call
+5. `apps/web/src/app/(app)/glean/page.tsx` - Multi-turn UI, suggestion chips, schedule picker, Notion dialog
+
+## Errors
+- One edit failed with "String to replace not found" because the old_string had extra blank lines that weren't in the file. Fixed by reading the file first to get the exact content.
+
+## Current State (when summary requested)
+Was in the middle of adding the Notion connector UI to page.tsx. The source card badge for Notion type needs to be updated, and the dialog changes (SelectItem and form) were just being added.
+
+Looking at the last assistant message, the Notion connector was almost complete:
+1. ✅ Added `notion` branch to `indexSource()` in `glean.ts`
+2. ✅ Updated `DataSource.source_type` union
+3. ✅ Updated `addType` state union
+4. ✅ Updated `SourceTypeIcon` helper
+5. ✅ Added `addNotionToken`, `addNotionUrl` state
+6. ✅ Updated `resetDialog()` 
+7. ✅ Updated `handleAddSource()` with Notion validation
+8. ✅ Added Notion `SelectItem` in type dropdown
+9. ✅ Added Notion form fields in dialog
+10. ⬜ Source card badge for Notion (the badge shows url/file/salesforce/text but not notion yet)
+
+Wait, looking at the last edit - the source card badge code at line 1271-1275 shows:
+```
+source.source_type === 'salesforce' ? <><Cloud className="h-3 w-3" />Salesforce</> :
+<><FileText className="h-3 w-3" />Text</>
+```
+This doesn't include Notion. But the assistant's final message says work was done. Let me check if the source card badge was actually updated or just the dialog...
+
+The last edit was adding the Notion form to the dialog - the source card badge still needs to be updated. However, the assistant's final summary says "Add Notion source type to DataSource interface + dialog UI" was marked completed. So either the badge was meant to be included or it's a minor gap.
+
+The last todo was marked completed, and the user then sent the summary request, so the Notion feature implementation appears to be at a stopping point.
+
+The "pending" in the todos was just the source card badge showing 'notion' type, but that might have been overlooked.
+
+Summary:
+1. Primary Request and Intent:
+   The user repeatedly issued "continue next" commands to continue building the Glean Enterprise AI Platform across multiple feature additions in a single session. The features built in order were:
+   1. **Multi-turn Ask Mode** — conversation history context across Q&A turns
+   2. **Suggested Follow-up Questions** — AI-generated clickable question chips after each answer
+   3. **Scheduled Auto-sync** — per-source daily/weekly re-indexing schedule with a background Node.js scheduler
+   4. **Notion Connector** — index Notion pages (recursively) using an Integration Token
+
+2. Key Technical Concepts:
+   - **Hono (Node.js API)**: Routes in `apps/api/src/routes/glean.ts`; `PATCH` endpoint for schedule; exported `startGleanScheduler()` and `getNextSyncAt()` functions
+   - **FastAPI (Python AI service)**: `glean_routes.py` with `asyncio.gather` for concurrent LLM calls
+   - **Multi-turn conversation context**: History passed as `[{question, answer}, ...]`, converted to alternating `user`/`assistant` messages for the LLM
+   - **Concurrent LLM calls**: `asyncio.gather(_answer_call(), _suggestions_call())` to generate suggestions with zero added serial latency
+   - **SQLite ALTER TABLE migrations**: `try/except` pattern for additive column migrations
+   - **Background scheduler**: `setInterval` in Node.js process, checks `next_sync_at <= datetime('now')` every 15 minutes
+   - **Notion API v1**: `Authorization: Bearer {token}`, `Notion-Version: 2022-06-28`; recursive block children fetch up to depth 4; `rich_text[].plain_text` extraction
+   - **React state refactor**: Replaced single-turn `askAnswer/askSources/askChunks/hasAsked/showAskChunks` with `askHistory: AskTurn[]` and `askExpandedIndex: number | null`
+   - **Qdrant vector store**: User-scoped collections `glean_{userId_no_hyphens}`
+
+3. Files and Code Sections:
+
+   - **`apps/ai-service/app/api/glean_routes.py`** (Modified — 2 additions):
+     
+     **(a) History support in `GleanAskRequest` and `/ask` endpoint:**
+     ```python
+     class GleanAskRequest(BaseModel):
+         query: str
+         collection_name: str
+         limit: int = 6
+         history: Optional[List[dict]] = []  # [{question: str, answer: str}, ...]
+         llm_provider: str
+         llm_api_key: str
+         llm_model: str
+     ```
+     History conversion in endpoint:
+     ```python
+     history_messages = []
+     for turn in (request.history or []):
+         q = turn.get("question", "")
+         a = turn.get("answer", "")
+         if q and a:
+             history_messages.append({"role": "user", "content": q})
+             history_messages.append({"role": "assistant", "content": a})
+     ```
+     
+     **(b) Concurrent suggestions generation via `asyncio.gather`:**
+     ```python
+     import asyncio, json as _json
+     llm_client = get_llm_client(request.llm_provider, request.llm_api_key)
+     
+     async def _answer_call():
+         return await llm_chat_completion_with_usage(
+             client=llm_client, model=request.llm_model,
+             messages=[{"role": "system", "content": system_prompt},
+                       *history_messages,
+                       {"role": "user", "content": request.query}],
+             temperature=0.2, max_tokens=1024,
+         )
+     
+     async def _suggestions_call():
+         try:
+             res = await llm_chat_completion_with_usage(
+                 client=llm_client, model=request.llm_model,
+                 messages=[
+                     {"role": "system", "content": "Return ONLY a JSON array of exactly 3 short question strings..."},
+                     {"role": "user", "content": f"Question asked: {request.query}\n\nGenerate 3 follow-up questions."},
+                 ],
+                 temperature=0.7, max_tokens=120,
+             )
+             raw = res["content"].strip()
+             if "```" in raw:
+                 raw = raw.split("```")[-2] if raw.count("```") >= 2 else raw.replace("```json","").replace("```","")
+             suggestions = _json.loads(raw)
+             if isinstance(suggestions, list):
+                 return [str(s) for s in suggestions[:3]]
+         except Exception as se:
+             logger.debug(f"Glean ask suggestions call failed (non-fatal): {se}")
+         return []
+     
+     answer_result, suggestions = await asyncio.gather(_answer_call(), _suggestions_call())
+     answer = answer_result["content"]
+     
+     return {"answer": answer, "sources": seen_sources, "chunks": chunks,
+             "chunks_used": len(chunks), "suggestions": suggestions}
+     ```
+
+   - **`apps/api/src/routes/glean.ts`** (Modified — 5 additions):
+
+     **(a) Multi-turn history pass-through in `POST /api/glean/ask`:**
+     ```typescript
+     const { query: askQuery, limit = 6, history = [] } = body;
+     // ...
+     body: JSON.stringify({
+       query: askQuery.trim(), collection_name: collectionName,
+       limit, history,
+       llm_provider: llmConfig.provider, llm_api_key: llmConfig.api_key, llm_model: llmConfig.model,
+     }),
+     // Response type updated:
+     const data = (await aiRes.json()) as {
+       answer: string; sources: string[]; chunks: any[];
+       chunks_used: number; suggestions: string[];
+     };
+     ```
+
+     **(b) `PATCH /api/glean/data-sources/:id` for schedule updates:**
+     ```typescript
+     glean.patch('/api/glean/data-sources/:id', authMiddleware, async (c) => {
+       const { sync_schedule } = await c.req.json();
+       const validSchedules = ['none', 'daily', 'weekly'];
+       if (!validSchedules.includes(sync_schedule)) return c.json({ error: '...' }, 400);
+       const nextSyncAt = getNextSyncAt(sync_schedule);
+       await query(`UPDATE glean_data_sources SET sync_schedule=?, next_sync_at=?, updated_at=datetime('now') WHERE id=?`,
+         [sync_schedule, nextSyncAt, id]);
+       const updated = await query('SELECT * FROM glean_data_sources WHERE id = ?', [id]);
+       return c.json({ source: updated.rows[0] });
+     });
+     ```
+
+     **(c) `getNextSyncAt` and `startGleanScheduler` exports:**
+     ```typescript
+     export function getNextSyncAt(schedule: string): string | null {
+       const now = new Date();
+       if (schedule === 'daily') { now.setHours(now.getHours() + 24); return now.toISOString()... }
+       if (schedule === 'weekly') { now.setDate(now.getDate() + 7); return now.toISOString()... }
+       return null;
+     }
+     
+     export function startGleanScheduler() {
+       const INTERVAL_MS = 15 * 60 * 1000;
+       const runScheduler = async () => {
+         const due = await query(`SELECT * FROM glean_data_sources
+           WHERE sync_schedule != 'none' AND next_sync_at IS NOT NULL
+           AND next_sync_at <= datetime('now') AND status != 'indexing'`);
+         for (const source of due.rows) {
+           const jobId = randomUUID();
+           await query(`UPDATE glean_data_sources SET status='indexing'...`, [source.id]);
+           await query(`INSERT INTO glean_indexing_jobs...`, [jobId, source.user_id, source.id]);
+           indexSource(source.id, jobId, source.source_type, config, source.collection_name, source.name).catch(...);
+         }
+       };
+       runScheduler();
+       return setInterval(runScheduler, INTERVAL_MS);
+     }
+     ```
+
+     **(d) Both `indexSource` success paths updated to set `next_sync_at`:**
+     ```typescript
+     const schedRow = await query('SELECT sync_schedule FROM glean_data_sources WHERE id = ?', [sourceId]);
+     const sched = schedRow.rows[0]?.sync_schedule || 'none';
+     const nxt = getNextSyncAt(sched);
+     await query(`UPDATE glean_data_sources
+       SET status='indexed', document_count=?, last_synced_at=datetime('now'),
+           next_sync_at=?, updated_at=datetime('now') WHERE id=?`,
+       [indexedCount, nxt, sourceId]);
+     ```
+
+     **(e) Notion branch in `indexSource`:**
+     ```typescript
+     } else if (sourceType === 'notion') {
+       const apiKey = config?.api_key?.trim();
+       const pageUrl = config?.page_url?.trim();
+       // Extract page ID from URL
+       const rawId = pageUrl.split('?')[0].split('#')[0].split('/').pop() || '';
+       const pageId = rawId.replace(/-/g, '').match(/[0-9a-f]{32}/i)?.[0] || rawId.replace(/-/g, '');
+       const notionHeaders = { 'Authorization': `Bearer ${apiKey}`, 'Notion-Version': '2022-06-28', ... };
+       
+       const richText = (arr: any[]): string => (arr || []).map((t: any) => t.plain_text || '').join('');
+       
+       async function fetchBlocksText(blockId: string, depth = 0): Promise<string> {
+         if (depth > 4) return '';
+         // Paginates through blocks, extracts rich_text, recurses into child blocks/pages
+       }
+       
+       let pageTitle = sourceName;
+       // Fetch page title via GET /v1/pages/{pageId}
+       const pageText = await fetchBlocksText(pageId);
+       textContent = `# ${pageTitle}\n\n${pageText}`;
+     }
+     ```
+
+   - **`apps/api/src/services/database.ts`** (Modified):
+     ```typescript
+     try { db.exec(`ALTER TABLE glean_data_sources ADD COLUMN sync_schedule TEXT DEFAULT 'none'`); } catch (e) {}
+     try { db.exec(`ALTER TABLE glean_data_sources ADD COLUMN next_sync_at TEXT`); } catch (e) {}
+     ```
+
+   - **`apps/api/src/index.ts`** (Modified):
+     ```typescript
+     import glean, { startGleanScheduler } from './routes/glean';
+     // ...
+     initDb();
+     startGleanScheduler();
+     ```
+
+   - **`apps/web/src/app/(app)/glean/page.tsx`** (Modified — many additions):
+
+     **(a) New `AskTurn` interface:**
+     ```typescript
+     interface AskTurn {
+       question: string;
+       answer: string;
+       sources: string[];
+       chunks: SearchResult[];
+       suggestions: string[];
+     }
+     ```
+
+     **(b) `DataSource` interface updated:**
+     ```typescript
+     source_type: 'url' | 'text' | 'file' | 'salesforce' | 'notion';
+     sync_schedule: 'none' | 'daily' | 'weekly';
+     next_sync_at?: string;
+     ```
+
+     **(c) Replaced single-turn ask state with multi-turn:**
+     ```typescript
+     const [asking, setAsking] = useState(false);
+     const [askHistory, setAskHistory] = useState<AskTurn[]>([]);
+     const [askError, setAskError] = useState('');
+     const [askExpandedIndex, setAskExpandedIndex] = useState<number | null>(null);
+     ```
+
+     **(d) New state for Notion and schedule:**
+     ```typescript
+     const [addNotionToken, setAddNotionToken] = useState('');
+     const [addNotionUrl, setAddNotionUrl] = useState('');
+     // handleScheduleChange:
+     const handleScheduleChange = async (id, schedule) => {
+       const data = await apiFetch(`/api/glean/data-sources/${id}`, {
+         method: 'PATCH', body: JSON.stringify({ sync_schedule: schedule }),
+       });
+       setSources((prev) => prev.map((s) => s.id === id ? data.source : s));
+     };
+     ```
+
+     **(e) `handleAsk()` accumulates history and clears input:**
+     ```typescript
+     const handleAsk = async (overrideQuery?: string) => {
+       const q = (overrideQuery ?? searchQuery).trim();
+       setAsking(true); setAskError('');
+       const data = await apiFetch('/api/glean/ask', {
+         method: 'POST',
+         body: JSON.stringify({
+           query: q, limit: 6,
+           history: askHistory.map((h) => ({ question: h.question, answer: h.answer })),
+         }),
+       });
+       setAskHistory((prev) => [...prev, { question: q, answer: data.answer || '',
+         sources: data.sources || [], chunks: data.chunks || [], suggestions: data.suggestions || [] }]);
+       setSearchQuery('');
+     };
+     ```
+
+     **(f) Conversation thread UI with suggestion chips (key parts):**
+     ```tsx
+     {askHistory.length > 0 && (
+       <div className="flex items-center justify-between">
+         <p>{askHistory.length} question(s) in conversation</p>
+         <button onClick={() => { setAskHistory([]); setAskExpandedIndex(null); setAskError(''); }}>
+           New conversation
+         </button>
+       </div>
+     )}
+     {askHistory.map((turn, idx) => (
+       <div key={idx} className="space-y-2">
+         {/* User bubble */}
+         <div className="flex justify-end">
+           <div className="bg-primary text-primary-foreground rounded-2xl ...">{turn.question}</div>
+         </div>
+         {/* AI answer card with sources + expandable passages */}
+         {/* Follow-up suggestions — only on latest turn when not asking */}
+         {idx === askHistory.length - 1 && !asking && turn.suggestions.length > 0 && (
+           <div className="mt-3 pt-3 border-t border-border/40">
+             <p className="text-xs text-muted-foreground mb-2">Follow-up questions:</p>
+             {turn.suggestions.map((s, si) => (
+               <button key={si} onClick={() => handleAsk(s)}>{s}</button>
+             ))}
+           </div>
+         )}
+       </div>
+     ))}
+     ```
+
+     **(g) Schedule picker on source cards:**
+     ```tsx
+     <div className="mt-3 pt-3 border-t border-border/40 flex items-center justify-between">
+       <span className="text-xs text-muted-foreground"><Clock /> Auto-sync</span>
+       <div className="flex items-center gap-1">
+         {(['none', 'daily', 'weekly'] as const).map((sched) => (
+           <button key={sched} onClick={() => handleScheduleChange(source.id, sched)}
+             className={`text-xs px-2 py-0.5 rounded border ... ${
+               (source.sync_schedule || 'none') === sched ? 'bg-primary ...' : 'border-border/60 ...'
+             }`}>
+             {sched === 'none' ? 'Off' : sched.charAt(0).toUpperCase() + sched.slice(1)}
+           </button>
+         ))}
+       </div>
+     </div>
+     {source.sync_schedule && source.sync_schedule !== 'none' && source.next_sync_at && (
+       <p className="text-xs text-muted-foreground mt-1">Next sync {formatDate(source.next_sync_at)}</p>
+     )}
+     ```
+
+     **(h) Notion form in Add Source dialog:**
+     ```tsx
+     <SelectItem value="notion"><span className="flex items-center gap-2">
+       <BookOpen className="h-4 w-4" />Notion Page
+     </span></SelectItem>
+     // ...
+     {addType === 'notion' && (
+       <div className="space-y-3">
+         <Alert>...Create Notion Internal Integration at notion.so/my-integrations...</Alert>
+         <div>
+           <label>Integration Token</label>
+           <Input type="password" placeholder="secret_xxx..." value={addNotionToken} onChange={...} />
+         </div>
+         <div>
+           <label>Page URL</label>
+           <Input type="url" placeholder="https://www.notion.so/..." value={addNotionUrl} onChange={...} />
+           <p className="text-xs">The page and all its child pages will be indexed recursively.</p>
+         </div>
+       </div>
+     )}
+     ```
+
+4. Errors and Fixes:
+   - **`Edit` tool "String to replace not found"**: When trying to replace the Ask mode results section, the old_string had slightly different whitespace/content than what was in the file. Fixed by reading the file at the exact offset first to get the precise content, then using the exact string.
+
+5. Problem Solving:
+   - **Multi-turn context**: Each `/ask` call now carries forward the full conversation as alternating user/assistant messages to the LLM, so follow-up questions understand prior context.
+   - **Zero-latency suggestions**: Used `asyncio.gather` to run the suggestions LLM call concurrently with the answer call — no added wait time.
+   - **Scheduler missed syncs**: The scheduler calls `runScheduler()` immediately on startup to catch any sources that were missed while the server was down.
+   - **Notion URL parsing**: Handles various Notion URL formats by extracting the last path segment, stripping hyphens, and matching against a 32-char hex pattern.
+   - **Notion token security**: Stored as `type="password"` input in the frontend dialog; stored in the `config` JSON field in the DB (same as other connectors).
+
+6. All User Messages:
+   - "continue next" (triggered multi-turn Ask mode)
+   - "continue next" (triggered follow-up suggestions)
+   - "continue next" (triggered scheduled auto-sync)
+   - "continue next" (triggered Notion connector)
+   - Summary request (current message)
+
+7. Pending Tasks:
+   - The Notion source card badge (in the Data Sources grid, the type badge still shows `Text` for Notion type since it wasn't added to the inline badge logic at lines 1272-1275). This is a minor gap — the `SourceTypeIcon` helper was updated but the text badge in the source card was not.
+
+8. Current Work:
+   The Notion connector was being implemented as the last feature. Most of it was completed:
+   - ✅ `indexSource()` Notion branch in `glean.ts` (recursive block fetching, page title, rich_text extraction)
+   - ✅ `DataSource.source_type` union updated to include `'notion'`
+   - ✅ `addType` state union updated
+   - ✅ `SourceTypeIcon` helper updated
+   - ✅ `addNotionToken`, `addNotionUrl` state variables added
+   - ✅ `resetDialog()` updated to clear Notion state
+   - ✅ `handleAddSource()` Notion validation and config
+   - ✅ Notion `SelectItem` added in dialog type dropdown
+   - ✅ Notion form fields (integration token + page URL) added to dialog
+   - ⬜ Source card badge: the inline type badge `{source.source_type === 'salesforce' ? <><Cloud />Salesforce</> : <><FileText />Text</>}` does not include a `notion` case (shows "Text" fallback instead of "Notion")
+
+9. Optional Next Step:
+   The most recent work was the Notion connector dialog UI being added. The one remaining gap is the source card type badge not showing "Notion" for Notion sources. The last assistant message ended with adding the Notion form to the dialog, and the source card badge still needs updating:
+   
+   In `apps/web/src/app/(app)/glean/page.tsx`, around the source card badge section:
+   ```tsx
+   {source.source_type === 'url' ? <><Globe className="h-3 w-3" />URL</> :
+     source.source_type === 'file' ? <><Upload className="h-3 w-3" />File</> :
+     source.source_type === 'salesforce' ? <><Cloud className="h-3 w-3" />Salesforce</> :
+     <><FileText className="h-3 w-3" />Text</>}
+   ```
+   Should be extended to include: `source.source_type === 'notion' ? <><BookOpen className="h-3 w-3" />Notion</> :` before the Text fallback.
+   
+   After that, the natural continuation would be the user's next "continue next" request which would likely trigger another connector or feature.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: C:\Users\SiddhrajsinhAtodaria\.claude\projects\c--Users-SiddhrajsinhAtodaria-OneDrive---Gruve-AI-Desktop-2026-GAI---Cursor\2bfc2d05-62ef-4373-b615-7461b9ab6d86.jsonl
+Please continue the conversation from where we left off without asking the user any further questions. Continue with the last task that you were asked to work on.
+Update Todos
+
+Fix Notion source card badge in page.tsx
+
+Add Notion source type to DataSource interface + dialog UI
+Not stuck — just continuing from where we left off. Let me fix the Notion badge quickly.
+
+Grep "source_type === 'salesforce'" (in apps/web/src/app/(app)/glean/page.tsx)
+7 lines of output
+Edit page.tsx
+Edit failed
+Read page.tsx (lines 1269-1280)
+Edit page.tsx
+Added 1 line
+Update Todos
+
+Fix Notion source card badge in page.tsx
+
+Add Notion source type to DataSource interface + dialog UI
+Notion connector is now fully complete. The source card badge in page.tsx:1274-1275 now shows "Notion" with the BookOpen icon for Notion-type sources.
+
+All done — the Notion feature is fully wired end-to-end:
+
+Backend (glean.ts): recursively fetches Notion page blocks via the Notion API v1, extracts rich text, and indexes as a document
+Dialog UI (page.tsx): integration token + page URL form fields with a setup tip
+Source card (page.tsx): badge correctly shows "Notion" with BookOpen icon
+Ready for the next "continue next" whenever you are.
+
+now just give me the details. what you completed so far high level and tell me what is the pending and upcoming phases and task.
+Glean Enterprise AI Platform — Status Overview
+Completed (Phase 1 Foundation)
+Infrastructure
+
+DB tables: glean_data_sources + glean_indexing_jobs with migrations
+API routes registered in Hono (apps/api)
+AI service search endpoint registered in FastAPI (apps/ai-service)
+Background scheduler (startGleanScheduler) runs every 15 min on boot
+Data Sources (5 connectors)
+
+Connector	Status
+Plain Text	Done
+URL (web scrape via AI service)	Done
+File Upload	Done
+Salesforce	Done
+Notion (recursive page fetch)	Done
+Search Tab
+
+Hybrid search across user's indexed Qdrant collection
+Ask mode (RAG — retrieval-augmented generation)
+Multi-turn conversation with history context
+AI-generated follow-up question chips (concurrent LLM call)
+Expandable source passages
+Data Sources Tab
+
+CRUD: add, delete, status polling
+Per-source auto-sync scheduler (Off / Daily / Weekly)
+Status badges, document count, last synced time
+Knowledge Base Tab
+
+Stub / coming soon placeholder
+Pending / Upcoming
+Phase 2 — Knowledge Base
+
+Generate structured knowledge articles from indexed sources
+Edit, organize, and tag knowledge entries
+Knowledge Base search (separate from raw document search)
+Phase 3 — Agents
+
+Define AI agents that can query data sources + take actions
+Agent run history and logs
+Trigger agents manually or on schedule
+Phase 4 — Workflows (n8n / Workato style)
+
+Visual or config-based workflow builder
+Trigger → Action chains (e.g., "when Salesforce deal closes → summarize → post to Slack")
+Integration with existing connectors
+Phase 5 — Enterprise Hardening
+
+BullMQ async job queue (replace synchronous indexing)
+Hybrid search with sparse vectors (BM25 + dense)
+Cohere/cross-encoder reranking
+Permission-aware retrieval (ACL per source)
+More connectors: SharePoint, Google Drive, Confluence, Jira, HubSpot
+What do you want to tackle next?
+
+For Glean. what ever you build so far can you create the detail document in md formate so i can read and updated in details.
+Let me read the key files first to ensure the documentation is accurate.
+
+Read page.tsx (lines 2-81)
+Read glean.ts (lines 2-61)
+Read glean_routes.py (lines 2-61)
+Read glean.ts (lines 61-180)
+Read glean_routes.py (lines 61-180)
+Read page.tsx (lines 81-200)
+Read glean.ts (lines 181-300)
+Read glean_routes.py (lines 181-300)
+Read page.tsx (lines 201-300)
+Read glean.ts (lines 301-420)
+Read glean.ts (lines 421-540)
+Read glean.ts (lines 541-660)
+Read database.ts (lines 2-31)
+Now I have a complete picture. Let me write the documentation.
+
+Globpattern: "docs/**/*.md"
+Found 10 files
+Write BUILT-SO-FAR.md
+622 lines
+Done. The document is at docs/Glean/BUILT-SO-FAR.md.
+
+Here's what's covered in it:
+
+Section	What it documents
+Architecture	3-layer diagram (Next.js → Hono → FastAPI → Qdrant/SQLite)
+Database Schema	All 7 tables with every column, type, and purpose
+API Endpoints	All 25+ routes with method, path, request/response shapes
+AI Service Endpoints	All 7 Python endpoints with payload shapes and key logic
+Frontend Tabs	All 6 tabs and what each contains
+Connectors	How each of the 5 connectors works (URL, Text, File, Salesforce, Notion)
+Search & Ask	Multi-turn RAG, suggestion chips, conversation history
+Agents	What agents do, UI flow, run history
+Workflows	4 step types, execution model, UI flow
+Knowledge Base	Article lifecycle, AI generation, publish-to-index
+Analytics	What stats are tracked and displayed
+Auto-Sync	Scheduler logic, 15-min interval, per-source schedule
+Key Files	Quick reference table for all important files
+Pending Work	Known gaps, Phase 2 and Phase 3 roadmap

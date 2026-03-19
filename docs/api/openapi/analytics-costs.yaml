@@ -1,0 +1,535 @@
+openapi: 3.0.3
+info:
+  title: Gruveon Analytics & Cost Tracking API
+  description: Organization-level analytics, cost tracking, and usage trends
+  version: 1.0.0
+  contact:
+    name: Gruveon Support
+    email: support@gruveon.io
+
+servers:
+  - url: http://localhost:4001
+    description: Local development
+  - url: https://api.gruveon.io
+    description: Production
+
+tags:
+  - name: Cost Summary
+    description: Organization cost summaries
+  - name: Cost Comparison
+    description: Cross-organization cost comparison
+  - name: Usage Trends
+    description: Historical usage patterns
+  - name: Alerts
+    description: Budget alerts
+  - name: Export
+    description: Data export
+
+paths:
+  /v1/analytics/costs/org:
+    get:
+      tags:
+        - Cost Summary
+      summary: Get organization cost summary
+      description: Get detailed cost summary for the current organization
+      operationId: getOrgCostSummary
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Start date (defaults to 30 days ago)
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+          description: End date (defaults to today)
+        - name: groupBy
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month]
+            default: day
+      responses:
+        '200':
+          description: Cost summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgCostSummary'
+
+  /v1/analytics/costs/comparison:
+    get:
+      tags:
+        - Cost Comparison
+      summary: Compare organization costs
+      description: Compare costs across multiple organizations (requires admin permission)
+      operationId: getOrgCostComparison
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [cost, tokens, requests]
+            default: cost
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+      responses:
+        '200':
+          description: Cost comparison
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgCostComparison'
+        '403':
+          description: Requires admin permission
+
+  /v1/analytics/costs/trends:
+    get:
+      tags:
+        - Usage Trends
+      summary: Get usage trends
+      description: Get usage trends and growth metrics
+      operationId: getUsageTrends
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, 1y]
+            default: 30d
+        - name: metric
+          in: query
+          schema:
+            type: string
+            enum: [cost, tokens, requests]
+            default: cost
+      responses:
+        '200':
+          description: Usage trends
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageTrends'
+
+  /v1/analytics/costs/export:
+    get:
+      tags:
+        - Export
+      summary: Export cost data
+      description: Export cost data in CSV format for billing/accounting
+      operationId: exportCostData
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [csv, json]
+            default: csv
+        - name: includeDetails
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: Include per-request details
+      responses:
+        '200':
+          description: Export file
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CostExportRow'
+
+  /v1/analytics/alerts/budget:
+    get:
+      tags:
+        - Alerts
+      summary: List budget alerts
+      operationId: listBudgetAlerts
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Budget alerts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  alerts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BudgetAlert'
+
+    post:
+      tags:
+        - Alerts
+      summary: Create budget alert
+      operationId: createBudgetAlert
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBudgetAlertRequest'
+      responses:
+        '201':
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  alert:
+                    $ref: '#/components/schemas/BudgetAlert'
+
+  /v1/analytics/alerts/budget/{id}:
+    delete:
+      tags:
+        - Alerts
+      summary: Delete budget alert
+      operationId: deleteBudgetAlert
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Alert deleted
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    OrgCostSummary:
+      type: object
+      properties:
+        orgId:
+          type: string
+        orgName:
+          type: string
+        period:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        summary:
+          type: object
+          properties:
+            totalCost:
+              type: number
+              example: 156.42
+            totalTokens:
+              type: integer
+              example: 2845000
+            inputTokens:
+              type: integer
+            outputTokens:
+              type: integer
+            requestCount:
+              type: integer
+            averageCostPerRequest:
+              type: number
+        breakdown:
+          type: object
+          properties:
+            byModel:
+              type: array
+              items:
+                type: object
+                properties:
+                  model:
+                    type: string
+                  cost:
+                    type: number
+                  tokens:
+                    type: integer
+                  requests:
+                    type: integer
+            byFeature:
+              type: array
+              items:
+                type: object
+                properties:
+                  feature:
+                    type: string
+                  cost:
+                    type: number
+                  requests:
+                    type: integer
+        daily:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              cost:
+                type: number
+              tokens:
+                type: integer
+              requests:
+                type: integer
+
+    OrgCostComparison:
+      type: object
+      properties:
+        period:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        organizations:
+          type: array
+          items:
+            type: object
+            properties:
+              orgId:
+                type: string
+              orgName:
+                type: string
+              totalCost:
+                type: number
+              totalTokens:
+                type: integer
+              requestCount:
+                type: integer
+              costPerUser:
+                type: number
+              userCount:
+                type: integer
+              percentOfTotal:
+                type: number
+        totals:
+          type: object
+          properties:
+            cost:
+              type: number
+            tokens:
+              type: integer
+            requests:
+              type: integer
+            organizations:
+              type: integer
+
+    UsageTrends:
+      type: object
+      properties:
+        metric:
+          type: string
+          enum: [cost, tokens, requests]
+        period:
+          type: string
+        current:
+          type: object
+          properties:
+            value:
+              type: number
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        previous:
+          type: object
+          properties:
+            value:
+              type: number
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        change:
+          type: object
+          properties:
+            absolute:
+              type: number
+            percentage:
+              type: number
+            direction:
+              type: string
+              enum: [up, down, flat]
+        forecast:
+          type: object
+          properties:
+            nextPeriod:
+              type: number
+            confidence:
+              type: number
+        trends:
+          type: object
+          properties:
+            weekOverWeek:
+              type: array
+              items:
+                type: object
+                properties:
+                  week:
+                    type: string
+                  value:
+                    type: number
+                  change:
+                    type: number
+            peakDay:
+              type: object
+              properties:
+                date:
+                  type: string
+                  format: date
+                value:
+                  type: number
+            averageDaily:
+              type: number
+
+    CostExportRow:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        org_id:
+          type: string
+        org_name:
+          type: string
+        model:
+          type: string
+        feature:
+          type: string
+        requests:
+          type: integer
+        input_tokens:
+          type: integer
+        output_tokens:
+          type: integer
+        cost:
+          type: number
+
+    BudgetAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        threshold:
+          type: number
+        period:
+          type: string
+          enum: [day, week, month]
+        currentUsage:
+          type: number
+        percentUsed:
+          type: number
+        notifyAt:
+          type: array
+          items:
+            type: integer
+          example: [50, 75, 90, 100]
+        notifyEmail:
+          type: array
+          items:
+            type: string
+            format: email
+        notifySlack:
+          type: boolean
+        status:
+          type: string
+          enum: [active, paused]
+        lastTriggered:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateBudgetAlertRequest:
+      type: object
+      properties:
+        threshold:
+          type: number
+          minimum: 0
+        period:
+          type: string
+          enum: [day, week, month]
+        notifyAt:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 100
+          example: [50, 75, 90, 100]
+        notifyEmail:
+          type: array
+          items:
+            type: string
+            format: email
+        notifySlack:
+          type: boolean
+          default: false
+      required:
+        - threshold
+        - period

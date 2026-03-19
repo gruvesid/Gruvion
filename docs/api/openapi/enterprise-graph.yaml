@@ -1,0 +1,720 @@
+openapi: 3.0.3
+info:
+  title: Gruveon Enterprise Graph API
+  description: Manage relationships between people, documents, teams, and topics
+  version: 1.0.0
+  contact:
+    name: Gruveon Support
+    email: support@gruveon.io
+
+servers:
+  - url: http://localhost:4001
+    description: Local development
+  - url: https://api.gruveon.io
+    description: Production
+
+tags:
+  - name: Persons
+    description: People and identity management
+  - name: Documents
+    description: Document entity management
+  - name: Relationships
+    description: Entity relationships
+  - name: Teams
+    description: Team/channel management
+  - name: Topics
+    description: Knowledge categories
+  - name: Graph Queries
+    description: Graph traversal and boosts
+
+paths:
+  /v1/graph/persons:
+    get:
+      tags:
+        - Persons
+      summary: List persons
+      operationId: listPersons
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Filter by name or email
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of persons
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  persons:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Person'
+                  total:
+                    type: integer
+
+    post:
+      tags:
+        - Persons
+      summary: Create or update person
+      description: Uses upsert logic - updates if email exists, creates otherwise
+      operationId: upsertPerson
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertPersonRequest'
+      responses:
+        '200':
+          description: Person created or updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  person:
+                    $ref: '#/components/schemas/Person'
+
+  /v1/graph/resolve-person:
+    post:
+      tags:
+        - Persons
+      summary: Resolve person identity
+      description: Find a person by any known identifier (cross-system identity resolution)
+      operationId: resolvePersonIdentity
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                slackId:
+                  type: string
+                googleId:
+                  type: string
+                msGraphId:
+                  type: string
+      responses:
+        '200':
+          description: Person found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  person:
+                    $ref: '#/components/schemas/Person'
+                  matched_by:
+                    type: string
+                    enum: [email, slackId, googleId, msGraphId]
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/graph/documents:
+    post:
+      tags:
+        - Documents
+      summary: Create or update document
+      operationId: upsertDocument
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertDocumentRequest'
+      responses:
+        '200':
+          description: Document created or updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  document:
+                    $ref: '#/components/schemas/Document'
+
+  /v1/graph/relationships:
+    post:
+      tags:
+        - Relationships
+      summary: Create relationship
+      operationId: createRelationship
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRelationshipRequest'
+      responses:
+        '200':
+          description: Relationship created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  relationship:
+                    $ref: '#/components/schemas/Relationship'
+
+  /v1/graph/teams:
+    get:
+      tags:
+        - Teams
+      summary: List teams
+      operationId: listTeams
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of teams
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  teams:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Team'
+
+    post:
+      tags:
+        - Teams
+      summary: Create or update team
+      operationId: upsertTeam
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertTeamRequest'
+      responses:
+        '200':
+          description: Team created or updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  team:
+                    $ref: '#/components/schemas/Team'
+
+  /v1/graph/topics:
+    get:
+      tags:
+        - Topics
+      summary: List topics
+      operationId: listTopics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of topics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  topics:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Topic'
+
+    post:
+      tags:
+        - Topics
+      summary: Create or update topic
+      operationId: upsertTopic
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertTopicRequest'
+      responses:
+        '200':
+          description: Topic created or updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  topic:
+                    $ref: '#/components/schemas/Topic'
+
+  /v1/graph/boosts:
+    get:
+      tags:
+        - Graph Queries
+      summary: Get personalization boosts
+      description: Returns personalized ranking boosts based on user's graph relationships
+      operationId: getGraphBoosts
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Boost values for search personalization
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documentBoosts:
+                    type: object
+                    additionalProperties:
+                      type: number
+                    example:
+                      doc-uuid-1: 1.3
+                      doc-uuid-2: 1.15
+                  topicBoosts:
+                    type: object
+                    additionalProperties:
+                      type: number
+                    example:
+                      React: 1.2
+                      TypeScript: 1.1
+
+  /v1/graph/persons/{id}/documents:
+    get:
+      tags:
+        - Graph Queries
+      summary: Get person's documents
+      description: Returns documents authored/edited by person
+      operationId: getPersonDocuments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: relationType
+          in: query
+          schema:
+            type: string
+            enum: [authored, edited, viewed]
+      responses:
+        '200':
+          description: Person's documents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+
+  /v1/graph/documents/{id}/collaborators:
+    get:
+      tags:
+        - Graph Queries
+      summary: Get document collaborators
+      description: Returns people who worked on the document
+      operationId: getDocumentCollaborators
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Document collaborators
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  collaborators:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        person:
+                          $ref: '#/components/schemas/Person'
+                        relationType:
+                          type: string
+                          enum: [authored, edited, viewed]
+
+  /v1/graph/persons/{id}/network:
+    get:
+      tags:
+        - Graph Queries
+      summary: Get person's network
+      description: Returns connected people (teammates, collaborators)
+      operationId: getPersonNetwork
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: depth
+          in: query
+          schema:
+            type: integer
+            default: 1
+            maximum: 3
+      responses:
+        '200':
+          description: Person's network
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connections:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        person:
+                          $ref: '#/components/schemas/Person'
+                        connectionType:
+                          type: string
+                        strength:
+                          type: number
+
+  /v1/graph/documents/{id}/related:
+    get:
+      tags:
+        - Graph Queries
+      summary: Get related documents
+      description: Returns documents related by topic or collaboration
+      operationId: getRelatedDocuments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Related documents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documents:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        document:
+                          $ref: '#/components/schemas/Document'
+                        relationReason:
+                          type: string
+                        score:
+                          type: number
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    EntityType:
+      type: string
+      enum: [person, document, team, topic]
+
+    RelationType:
+      type: string
+      enum:
+        - authored
+        - edited
+        - viewed
+        - mentioned_in
+        - member_of
+        - reports_to
+        - relates_to
+        - tagged_with
+        - sourced_from
+
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        slackId:
+          type: string
+          nullable: true
+        googleId:
+          type: string
+          nullable: true
+        msGraphId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - email
+
+    UpsertPersonRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        slackId:
+          type: string
+        googleId:
+          type: string
+        msGraphId:
+          type: string
+      required:
+        - email
+
+    Document:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+          example: confluence
+        sourceId:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sourceType
+        - sourceId
+
+    UpsertDocumentRequest:
+      type: object
+      properties:
+        sourceType:
+          type: string
+        sourceId:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+      required:
+        - sourceType
+        - sourceId
+
+    Relationship:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromType:
+          $ref: '#/components/schemas/EntityType'
+        fromId:
+          type: string
+          format: uuid
+        toType:
+          $ref: '#/components/schemas/EntityType'
+        toId:
+          type: string
+        relationType:
+          $ref: '#/components/schemas/RelationType'
+        metadata:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - fromType
+        - fromId
+        - toType
+        - toId
+        - relationType
+
+    CreateRelationshipRequest:
+      type: object
+      properties:
+        fromType:
+          $ref: '#/components/schemas/EntityType'
+        fromId:
+          type: string
+          format: uuid
+        toType:
+          $ref: '#/components/schemas/EntityType'
+        toId:
+          type: string
+        relationType:
+          $ref: '#/components/schemas/RelationType'
+        metadata:
+          type: object
+      required:
+        - fromType
+        - fromId
+        - toType
+        - toId
+        - relationType
+
+    Team:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slackChannelId:
+          type: string
+          nullable: true
+        msTeamId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+
+    UpsertTeamRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        slackChannelId:
+          type: string
+        msTeamId:
+          type: string
+      required:
+        - name
+
+    Topic:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+
+    UpsertTopicRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+      required:
+        - name
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

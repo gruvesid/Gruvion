@@ -1,0 +1,791 @@
+openapi: 3.0.3
+info:
+  title: Gruveon Workflows API
+  description: Automation pipelines with AI-powered nodes, sandboxed code execution, and error handling
+  version: 1.0.0
+  contact:
+    name: Gruveon Support
+    email: support@gruveon.io
+
+servers:
+  - url: http://localhost:4001
+    description: Local development
+  - url: https://api.gruveon.io
+    description: Production
+
+tags:
+  - name: Workflows
+    description: Workflow CRUD operations
+  - name: Execution
+    description: Workflow execution and runs
+  - name: Error Handling
+    description: Retry and error workflow configuration
+  - name: Triggers
+    description: Webhook and schedule triggers
+
+paths:
+  /v1/workflows:
+    get:
+      tags:
+        - Workflows
+      summary: List workflows
+      operationId: listWorkflows
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, paused, draft]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of workflows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workflows:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkflowSummary'
+
+    post:
+      tags:
+        - Workflows
+      summary: Create workflow
+      operationId: createWorkflow
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkflowRequest'
+      responses:
+        '201':
+          description: Workflow created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workflow:
+                    $ref: '#/components/schemas/Workflow'
+
+  /v1/workflows/{id}:
+    get:
+      tags:
+        - Workflows
+      summary: Get workflow
+      operationId: getWorkflow
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workflow:
+                    $ref: '#/components/schemas/Workflow'
+
+    patch:
+      tags:
+        - Workflows
+      summary: Update workflow
+      operationId: updateWorkflow
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkflowRequest'
+      responses:
+        '200':
+          description: Workflow updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workflow:
+                    $ref: '#/components/schemas/Workflow'
+
+    delete:
+      tags:
+        - Workflows
+      summary: Delete workflow
+      operationId: deleteWorkflow
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow deleted
+
+  /v1/workflows/{id}/execute:
+    post:
+      tags:
+        - Execution
+      summary: Execute workflow
+      operationId: executeWorkflow
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteWorkflowRequest'
+      responses:
+        '200':
+          description: Execution result (sync)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRunResult'
+        '202':
+          description: Execution started (async)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runId:
+                    type: string
+                  status:
+                    type: string
+                    enum: [pending, running]
+
+  /v1/workflows/{id}/webhook:
+    post:
+      tags:
+        - Triggers
+      summary: Trigger via webhook
+      operationId: triggerWebhook
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Webhook-Secret
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Execution result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRunResult'
+        '401':
+          description: Invalid webhook secret
+
+  /v1/workflows/{id}/runs:
+    get:
+      tags:
+        - Execution
+      summary: List workflow runs
+      operationId: listWorkflowRuns
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, running, completed, failed]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Workflow runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkflowRunSummary'
+
+  /v1/workflows/{id}/runs/{runId}:
+    get:
+      tags:
+        - Execution
+      summary: Get run details
+      operationId: getWorkflowRun
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Run details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  run:
+                    $ref: '#/components/schemas/WorkflowRunDetail'
+
+  /v1/workflows/{id}/runs/{runId}/retry:
+    post:
+      tags:
+        - Execution
+      summary: Retry failed run
+      operationId: retryWorkflowRun
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Retry started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  newRunId:
+                    type: string
+
+  /v1/workflows/{id}/retry-config:
+    put:
+      tags:
+        - Error Handling
+      summary: Set retry configuration
+      operationId: setRetryConfig
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryConfig'
+      responses:
+        '200':
+          description: Retry config updated
+
+  /v1/workflows/{id}/error-workflow:
+    put:
+      tags:
+        - Error Handling
+      summary: Set error workflow
+      description: Configure a workflow to run when this workflow fails
+      operationId: setErrorWorkflow
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                errorWorkflowId:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: Error workflow set
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    NodeType:
+      type: string
+      enum:
+        - input
+        - output
+        - ai
+        - code
+        - connector
+        - condition
+        - loop
+        - delay
+
+    TriggerType:
+      type: string
+      enum:
+        - manual
+        - webhook
+        - schedule
+        - event
+
+    WorkflowStatus:
+      type: string
+      enum:
+        - active
+        - paused
+        - draft
+
+    RunStatus:
+      type: string
+      enum:
+        - pending
+        - running
+        - completed
+        - failed
+        - cancelled
+
+    Node:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          $ref: '#/components/schemas/NodeType'
+        name:
+          type: string
+        config:
+          type: object
+          additionalProperties: true
+        position:
+          type: object
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+      required:
+        - id
+        - type
+
+    InputNodeConfig:
+      type: object
+      properties:
+        schema:
+          type: object
+          description: JSON Schema for input validation
+
+    AINodeConfig:
+      type: object
+      properties:
+        model:
+          type: string
+          example: gpt-4-turbo
+        prompt:
+          type: string
+          description: Prompt template with {{variable}} placeholders
+        maxTokens:
+          type: integer
+          default: 1000
+        temperature:
+          type: number
+          default: 0.7
+
+    CodeNodeConfig:
+      type: object
+      properties:
+        code:
+          type: string
+          description: JavaScript code to execute
+        timeout:
+          type: integer
+          default: 5000
+          description: Execution timeout in ms
+        memoryLimit:
+          type: string
+          default: 50mb
+
+    ConnectorNodeConfig:
+      type: object
+      properties:
+        connector:
+          type: string
+          example: slack
+        action:
+          type: string
+          example: sendMessage
+        params:
+          type: object
+          additionalProperties: true
+
+    ConditionNodeConfig:
+      type: object
+      properties:
+        expression:
+          type: string
+          description: JavaScript expression returning boolean
+        trueTarget:
+          type: string
+        falseTarget:
+          type: string
+
+    Edge:
+      type: object
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        label:
+          type: string
+      required:
+        - source
+        - target
+
+    Trigger:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/TriggerType'
+        config:
+          type: object
+          additionalProperties: true
+
+    WebhookTriggerConfig:
+      type: object
+      properties:
+        secret:
+          type: string
+
+    ScheduleTriggerConfig:
+      type: object
+      properties:
+        cron:
+          type: string
+          example: "0 9 * * MON-FRI"
+        timezone:
+          type: string
+          example: America/New_York
+
+    EventTriggerConfig:
+      type: object
+      properties:
+        event:
+          type: string
+          example: document.indexed
+        filters:
+          type: object
+          additionalProperties: true
+
+    RetryConfig:
+      type: object
+      properties:
+        maxRetries:
+          type: integer
+          default: 3
+          minimum: 0
+          maximum: 10
+        backoffType:
+          type: string
+          enum: [fixed, linear, exponential]
+          default: exponential
+        initialDelay:
+          type: integer
+          default: 1000
+          description: Initial delay in ms
+        maxDelay:
+          type: integer
+          default: 30000
+          description: Maximum delay in ms
+        retryableErrors:
+          type: array
+          items:
+            type: string
+          example: [TIMEOUT, RATE_LIMITED, NETWORK_ERROR]
+
+    ErrorConfig:
+      type: object
+      properties:
+        retry:
+          $ref: '#/components/schemas/RetryConfig'
+        errorWorkflowId:
+          type: string
+          nullable: true
+
+    WorkflowSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/WorkflowStatus'
+        lastRun:
+          type: string
+          format: date-time
+          nullable: true
+        runCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    Workflow:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/WorkflowStatus'
+        trigger:
+          $ref: '#/components/schemas/Trigger'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Node'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Edge'
+        errorConfig:
+          $ref: '#/components/schemas/ErrorConfig'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateWorkflowRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        trigger:
+          $ref: '#/components/schemas/Trigger'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Node'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Edge'
+        errorConfig:
+          $ref: '#/components/schemas/ErrorConfig'
+      required:
+        - name
+        - nodes
+
+    UpdateWorkflowRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/WorkflowStatus'
+        trigger:
+          $ref: '#/components/schemas/Trigger'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Node'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Edge'
+        errorConfig:
+          $ref: '#/components/schemas/ErrorConfig'
+
+    ExecuteWorkflowRequest:
+      type: object
+      properties:
+        input:
+          type: object
+          additionalProperties: true
+        async:
+          type: boolean
+          default: false
+
+    WorkflowRunSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        duration_ms:
+          type: integer
+
+    NodeExecution:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        duration_ms:
+          type: integer
+        input:
+          type: object
+        output:
+          type: object
+        error:
+          type: string
+          nullable: true
+
+    WorkflowRunDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        input:
+          type: object
+        output:
+          type: object
+        nodeExecutions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeExecution'
+        retryCount:
+          type: integer
+        error:
+          type: object
+          nullable: true
+          properties:
+            type:
+              type: string
+            message:
+              type: string
+            nodeId:
+              type: string
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    WorkflowRunResult:
+      type: object
+      properties:
+        runId:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        output:
+          type: object
+        duration_ms:
+          type: integer
+        error:
+          type: object
+          nullable: true

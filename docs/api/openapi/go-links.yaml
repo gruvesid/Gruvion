@@ -1,0 +1,286 @@
+openapi: 3.0.3
+info:
+  title: Gruveon Go Links API
+  description: Short URL management for knowledge articles and external resources
+  version: 1.0.0
+  contact:
+    name: Gruveon Support
+    email: support@gruveon.io
+
+servers:
+  - url: http://localhost:4001
+    description: Local development
+  - url: https://api.gruveon.io
+    description: Production
+
+tags:
+  - name: Go Links
+    description: Short URL management
+
+paths:
+  /v1/knowledge/go-links:
+    get:
+      tags:
+        - Go Links
+      summary: List all go links
+      description: Returns all go links for the authenticated user
+      operationId: listGoLinks
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goLinks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GoLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Go Links
+      summary: Create a go link
+      description: Create a new short URL that redirects to a target
+      operationId: createGoLink
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGoLinkRequest'
+      responses:
+        '201':
+          description: Go link created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goLink:
+                    $ref: '#/components/schemas/GoLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Slug already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/knowledge/go-links/{id}:
+    patch:
+      tags:
+        - Go Links
+      summary: Update a go link
+      description: Update an existing go link's slug or target
+      operationId: updateGoLink
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGoLinkRequest'
+      responses:
+        '200':
+          description: Go link updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goLink:
+                    $ref: '#/components/schemas/GoLink'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: New slug already exists
+
+    delete:
+      tags:
+        - Go Links
+      summary: Delete a go link
+      operationId: deleteGoLink
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Go link deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Go link deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /go/{slug}:
+    get:
+      tags:
+        - Go Links
+      summary: Redirect via go link
+      description: Public endpoint that redirects to the target URL or article
+      operationId: redirectGoLink
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9-]+$
+            example: benefits
+      responses:
+        '302':
+          description: Redirect to target
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Target URL
+        '404':
+          description: Go link not found
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    GoLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: ^[a-z0-9-]+$
+          example: benefits
+        articleId:
+          type: string
+          format: uuid
+          nullable: true
+        targetUrl:
+          type: string
+          format: uri
+          example: https://hr.example.com/benefits
+        clickCount:
+          type: integer
+          minimum: 0
+          example: 42
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - slug
+        - clickCount
+        - createdAt
+
+    CreateGoLinkRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[a-z0-9-]+$
+          minLength: 1
+          maxLength: 50
+          example: benefits
+          description: URL-safe identifier (lowercase, alphanumeric, hyphens)
+        targetUrl:
+          type: string
+          format: uri
+          example: https://hr.example.com/benefits
+        articleId:
+          type: string
+          format: uuid
+          description: Link to knowledge article instead of URL
+      required:
+        - slug
+        - targetUrl
+
+    UpdateGoLinkRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[a-z0-9-]+$
+          minLength: 1
+          maxLength: 50
+        targetUrl:
+          type: string
+          format: uri
+        articleId:
+          type: string
+          format: uuid
+          nullable: true
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: INVALID_REQUEST
+            message:
+              type: string
+              example: Missing required field
+            details:
+              type: object
+      required:
+        - error
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

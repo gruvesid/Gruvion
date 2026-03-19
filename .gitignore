@@ -1,0 +1,77 @@
+# General
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Node
+node_modules/
+dist/
+.next/
+out/
+build/
+.pnpm-store/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Local log files
+*.err
+Documents/
+TestApplication/
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# Docker
+chroma_data/
+
+# Local Data
+apps/api/data/
+apps/ai-service/data/
+
+# Dev scripts PID file
+.dev-ai-pid
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Java/Maven
+*.class
+*.jar
+target/
+*.war
+
+# Media
+*.mp4
+*.tiff
+*.avi
+*.flv
+*.mov
+*.wmv
+
+# Executables
+*.app
+*.exe
+
+# Turbo
+.turbo/
+
+# Misc
+*.tsbuildinfo
+coverage/
+nul

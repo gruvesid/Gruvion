@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(where:*)",
+      "Read(//c/Users/SiddhrajsinhAtodaria/OneDrive - Gruve AI/Desktop/2026/GAI - Cursor/**)"
+    ]
+  }
+}
